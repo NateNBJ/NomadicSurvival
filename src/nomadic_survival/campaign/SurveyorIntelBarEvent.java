@@ -15,11 +15,12 @@ import com.fs.starfarer.api.impl.campaign.rulecmd.AddRemoveCommodity;
 import com.fs.starfarer.api.ui.LabelAPI;
 import com.fs.starfarer.api.util.Misc;
 import com.fs.starfarer.api.util.WeightedRandomPicker;
+import nomadic_survival.ModPlugin;
 import nomadic_survival.campaign.intel.OperationIntel;
 
 import java.awt.*;
-import java.util.List;
 import java.util.*;
+import java.util.List;
 
 public class SurveyorIntelBarEvent extends BaseBarEventWithPerson {
     public enum OptionId { INIT, ASK, AGREE, SHOW_INTEL, LEAVE }
@@ -61,6 +62,7 @@ public class SurveyorIntelBarEvent extends BaseBarEventWithPerson {
 
     public boolean shouldShowAtMarket(MarketAPI market) {
         return !FACTION_BLACKLIST.contains(market.getFactionId())
+                && ModPlugin.ENABLE_PLANET_OPS
                 && !createOpPicker().isEmpty();
     }
 
