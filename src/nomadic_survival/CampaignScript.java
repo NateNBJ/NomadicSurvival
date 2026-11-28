@@ -47,6 +47,7 @@ public class CampaignScript implements EveryFrameScript, NavigationDataSectionLi
     public void advance(float amount) {
         CampaignUIAPI ui = Global.getSector().getCampaignUI();
         CampaignFleetAPI pf = Global.getSector().getPlayerFleet();
+        AnomalyIntel anomaly = AnomalyIntel.getInstance();
 
         if(!ui.isShowingDialog()) {
             shouldActivateFreeRefitState = false;
@@ -83,7 +84,10 @@ public class CampaignScript implements EveryFrameScript, NavigationDataSectionLi
                 }
 
                 if(lootTarget != null) {
-                    if(convertAbandonedFuel && pf != null && !lootTarget.getMemoryWithoutUpdate().is("$stabilized", true)) {
+                    if(convertAbandonedFuel && pf != null && ModPlugin.ENABLE_ANOMALY && anomaly != null
+                            && anomaly.isConvertingExcessFuel()
+                            && !lootTarget.getMemoryWithoutUpdate().is("$stabilized", true)) {
+
                         for(SectorEntityToken e : pf.getContainingLocation().getCustomEntities()) {
                             if(e.getCustomEntitySpec().getId().equals(Entities.CARGO_PODS) && !cargo_pods.contains(e)) {
                                 lootTarget = e;
@@ -99,7 +103,7 @@ public class CampaignScript implements EveryFrameScript, NavigationDataSectionLi
                             float fuel = lootTarget.getCargo().getFuel();
                             pf.getCargo().addFuel(fuel);
                             lootTarget.getCargo().removeFuel(fuel);
-                            AnomalyIntel.getInstance().convertExcessFuelIfNeeded(true);
+                            anomaly.convertExcessFuelIfNeeded(true);
                             cargo_pods.clear();
 
                             if(lootTarget.getCargo().isEmpty()) Misc.fadeAndExpire(lootTarget, 1);
@@ -111,7 +115,7 @@ public class CampaignScript implements EveryFrameScript, NavigationDataSectionLi
                     originalPfCargo = null;
                     convertAbandonedFuel = false;
                 }
-            } else if(ModPlugin.ENABLE_ANOMALY && AnomalyIntel.getInstance().isConvertingExcessFuel()) {
+            } else if(ModPlugin.ENABLE_ANOMALY && anomaly != null && anomaly.isConvertingExcessFuel()) {
                 InteractionDialogAPI dialog = ui.getCurrentInteractionDialog();
                 CoreUITabId tab = ui.getCurrentCoreTab();
 
