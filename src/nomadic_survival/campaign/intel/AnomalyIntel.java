@@ -89,7 +89,16 @@ public class AnomalyIntel extends BaseIntelPlugin {
             } else if(spec.hasTag("sun_ns_vulnerable")) {
                 return Vulnerable;
             } else if(fm.getVariant().hasHullMod(HullMods.CIVGRADE)) {
-                return fm.getVariant().hasHullMod(HullMods.MILITARIZED_SUBSYSTEMS) ? Militarized : Vulnerable;
+                boolean hasProtectionHullmod = false;
+
+                for(String id : fm.getVariant().getHullMods()) {
+                    if(ModPlugin.FUEL_PROTECTION_HULLMODS.contains(id)) {
+                        hasProtectionHullmod = true;
+                        break;
+                    }
+                }
+
+                return hasProtectionHullmod ? Militarized : Vulnerable;
             } else {
                 return travelRange > ModPlugin.MAX_TRAVEL_RANGE_FOR_PROTECTED_SHIPS ? Militarized : Protected;
             }
@@ -119,6 +128,16 @@ public class AnomalyIntel extends BaseIntelPlugin {
         return Global.getSector().getEconomy().getCommoditySpec(ModPlugin.DATA_COMMODITY_ID);
     }
     public static AnomalyIntel getInstance() {
+//        AnomalyIntel retVal = (AnomalyIntel) Global.getSector().getIntelManager().getFirstIntel(AnomalyIntel.class);
+//
+//        if(retVal == null && ModPlugin.ENABLE_ANOMALY) {
+//            IntelManagerAPI intel = getSector().getIntelManager();
+//            retVal = new AnomalyIntel();
+//            intel.addIntel(retVal, true);
+//        }
+//
+//        return retVal;
+//
         return (AnomalyIntel) Global.getSector().getIntelManager().getFirstIntel(AnomalyIntel.class);
     }
     public static String getIconName() {

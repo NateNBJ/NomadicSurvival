@@ -73,6 +73,7 @@ public class ModPlugin extends BaseModPlugin {
             DATA_COMMODITY_ID = "sun_data",
             OPERATIONS_LIST_PATH = "data/config/nomadic_survival/planetary_operations.csv",
             ANOMALY_STAGES_LIST_PATH = "data/config/nomadic_survival/anomaly_stages.csv",
+            FUEL_PROTECTION_HULLMODS_LIST_PATH = "data/config/nomadic_survival/fuel_protection_hullmods.csv",
             SURVEYOR_EVENT_BLACKLIST_PATH = "data/config/nomadic_survival/surveyor_event_blacklist.csv",
             RECYCLE_GROUPS_LIST_PATH = "data/config/nomadic_survival/recycle_groups.csv",
             CONDITION_ADJUST_LIST_PATH = "data/config/nomadic_survival/condition_adjustments.csv";
@@ -117,6 +118,7 @@ public class ModPlugin extends BaseModPlugin {
             MAX_INTEL_ICONS_VISIBLE_AT_ONCE = 100,
             MAX_TRAVEL_RANGE_FOR_PROTECTED_SHIPS = 100;
     public static String ID, SETTINGS_PATH, MOD_NAME = "Nomadic Survival";
+    public static final HashSet<String> FUEL_PROTECTION_HULLMODS = new HashSet<>();
 
     static final String
             NOMADIC_SURVIVAL_ID = "sun_nomadic_survival",
@@ -372,6 +374,10 @@ public class ModPlugin extends BaseModPlugin {
 
             jsonArray = Global.getSettings().getMergedSpreadsheetDataForMod("id", OPERATIONS_LIST_PATH, ID);
             for (int i = 0; i < jsonArray.length(); i++) new OperationType(jsonArray.getJSONObject(i));
+
+            FUEL_PROTECTION_HULLMODS.clear();
+            jsonArray = Global.getSettings().getMergedSpreadsheetDataForMod("hullmod_id", FUEL_PROTECTION_HULLMODS_LIST_PATH, ID);
+            for (int i = 0; i < jsonArray.length(); i++) FUEL_PROTECTION_HULLMODS.add(jsonArray.getJSONObject(i).getString("hullmod_id"));
 
             jsonArray = Global.getSettings().getMergedSpreadsheetDataForMod("id", ANOMALY_STAGES_LIST_PATH, ID);
             for (int i = 0; i < jsonArray.length(); i++) {
