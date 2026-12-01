@@ -5,12 +5,14 @@ import com.fs.starfarer.api.campaign.CoreUITabId;
 import com.fs.starfarer.api.campaign.SectorEntityToken;
 import com.fs.starfarer.api.campaign.comm.IntelInfoPlugin;
 import com.fs.starfarer.api.campaign.econ.CommoditySpecAPI;
+import com.fs.starfarer.api.impl.campaign.ids.Commodities;
 import com.fs.starfarer.api.impl.campaign.intel.BaseIntelPlugin;
 import com.fs.starfarer.api.ui.*;
 import com.fs.starfarer.api.util.Misc;
 import nomadic_survival.ModPlugin;
 import nomadic_survival.OperationType;
 import nomadic_survival.Util;
+import org.lazywizard.console.Console;
 import org.lwjgl.input.Keyboard;
 
 import java.awt.*;
@@ -52,6 +54,10 @@ public class SearchIntel extends BaseIntelPlugin {
             return false;
         } else {
             return selectedCommodities.contains(type.getOutputID());
+
+//            return type.getOutputID().equals(Commodities.PARTS)
+//                    ? selectedCommodities.contains(Commodities.SHIP_WEAPONS)
+//                    : selectedCommodities.contains(type.getOutputID());
         }
     }
     public boolean isOpSelected(OperationType opType) {
@@ -187,7 +193,8 @@ public class SearchIntel extends BaseIntelPlugin {
             Map<CommoditySpecAPI, Set<OperationType>> ops = filterByInput ? getKnownOpsByInput() : getKnownOpsByOutput();
 
             for (CommoditySpecAPI spec : Global.getSettings().getAllCommoditySpecs()) {
-                if (ops.containsKey(spec)) {
+                // For sorting purposes, domain-grade parts and ship weapons are both considered "Ship Equipment"
+                if (ops.containsKey(spec) && !spec.getId().equals(Commodities.PARTS)) {
                     addCheckButton(spec.getName(), spec.getId());
                 }
             }
@@ -197,21 +204,41 @@ public class SearchIntel extends BaseIntelPlugin {
 
         if(ModPlugin.SHOW_OP_FILTERS) {
             boolean headingStillNeeded = true;
-            Set<String> commoditiesToUnselect = new HashSet<>();
+//            Set<String> commoditiesToUnselect = new HashSet<>();
+            Map<CommoditySpecAPI, Set<OperationType>> ops = filterByInput
+                    ? getKnownOpsByInput()
+                    : getKnownOpsByOutput();
+            boolean moreThanOneCommoditySelected = selectedCommodities.size() > 1;
+
+            // Ship weapons and DGP count as the same commodity, so...
+            if(selectedCommodities.size() == 2
+                    && selectedCommodities.contains(Commodities.PARTS)
+                    && selectedCommodities.contains(Commodities.SHIP_WEAPONS)) {
+
+                moreThanOneCommoditySelected = false;
+            }
 
             for (String id : selectedCommodities) {
                 CommoditySpecAPI spec = Global.getSector().getEconomy().getCommoditySpec(id);
-                Map<CommoditySpecAPI, Set<OperationType>> ops = filterByInput
-                        ? getKnownOpsByInput()
-                        : getKnownOpsByOutput();
 
                 if(!ops.containsKey(spec)) {
-                    commoditiesToUnselect.add(spec.getId());
+//                    commoditiesToUnselect.add(spec.getId());
+                    // TODO Consider removing this stuff if no issues are found during playtesting
+                    // commoditiesToUnselect stuff was only ever erroneously choosing DGPs to unselect
+                    // I can't figure out why I was unselecting commodities in the first place, or how this block might be hit for a legitimate reason
+                    // It was added in 1.3 with no patch notes that seem related to it. Suspected vestigial code...
+                    // Keeping it commented out in case it turns out to still have a purpose
+                    if(!spec.getId().equals(Commodities.PARTS)) {
+                        String msg = "ERROR - Commodity is selected with no valid/known operations: " + spec;
+                        Console.showMessage(msg);
+                        ModPlugin.reportCrash(new RuntimeException(msg), true);
+                    }
+
                     continue;
                 }
 
                 for (OperationType type : ops.get(spec)) {
-                    if (ops.get(spec).size() != 1) {
+                    if (ops.get(spec).size() > 1 || moreThanOneCommoditySelected) {
                         if (headingStillNeeded) {
                             info.addSectionHeading("Filter by Operation Type", Alignment.MID, 15);
                             headingStillNeeded = false;
@@ -224,7 +251,7 @@ public class SearchIntel extends BaseIntelPlugin {
                 }
             }
 
-            for (String id : commoditiesToUnselect) selectedCommodities.remove(id);
+//            for (String id : commoditiesToUnselect) selectedCommodities.remove(id);
         }
 
         info.addSpacer(-(int)Math.floor(checkButtonCount * 0.5f + 0) * CHECK_BUTTON_HEIGHT);
@@ -263,6 +290,10 @@ public class SearchIntel extends BaseIntelPlugin {
                 selectedCommodities.clear();
                 if(!unselect) selectedCommodities.add((String) buttonId);
             }
+
+            // For sorting purposes, domain-grade parts and ship weapons are both considered "Ship Equipment"
+            if(selectedCommodities.contains(Commodities.SHIP_WEAPONS)) selectedCommodities.add(Commodities.PARTS);
+            else selectedCommodities.remove(Commodities.PARTS);
         } else if(buttonId instanceof OperationType) {
             String opID = ((OperationType)buttonId).getId();
 
@@ -290,7 +321,9 @@ public class SearchIntel extends BaseIntelPlugin {
                     }
                 }
             } else {
-                shouldUnselect = !selectedCommodities.contains(op.getOutputID());
+                shouldUnselect = op.getOutputID().equals(Commodities.PARTS)
+                        ? !selectedCommodities.contains(Commodities.SHIP_WEAPONS)
+                        : !selectedCommodities.contains(op.getOutputID());
             }
 
             if(shouldUnselect) opsToUnselect.add(id);
@@ -300,6 +333,8 @@ public class SearchIntel extends BaseIntelPlugin {
         // No operation button is shown for outputs with only one operation, so those are automatically selected
         if(!selectedOps.isEmpty()) {
             for (String outID : selectedCommodities) {
+                if(outID.equals(Commodities.PARTS)) continue;
+
                 CommoditySpecAPI out = Global.getSector().getEconomy().getCommoditySpec(outID);
 
                 for (OperationType type : getKnownOpsByOutput().get(out)) {
@@ -330,6 +365,11 @@ public class SearchIntel extends BaseIntelPlugin {
         for (IntelInfoPlugin intel : Global.getSector().getIntelManager().getIntel(OperationIntel.class)) {
             OperationIntel op = (OperationIntel)intel;
             CommoditySpecAPI out = op.getType().getOutput();
+
+            // For sorting purposes, domain-grade parts and ship weapons are both considered "Ship Equipment"
+            if(out.getId().equals(Commodities.PARTS)) {
+                out = Global.getSector().getEconomy().getCommoditySpec(Commodities.SHIP_WEAPONS);
+            }
 
             if(!knownOps.containsKey(out)) knownOps.put(out, new HashSet<OperationType>());
 
