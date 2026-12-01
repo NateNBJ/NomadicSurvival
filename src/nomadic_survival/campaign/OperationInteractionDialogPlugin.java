@@ -197,9 +197,7 @@ public class OperationInteractionDialogPlugin implements InteractionDialogPlugin
                         costPanel.setWithBorder(false);
                         costPanel.setAlignment(Alignment.LMID);
                         costPanel.setComWidthOverride(120);
-//
-//                        costPanel.setSecondTitleColor(MarketCMD.RaidDangerLevel.HIGH.color);
-//                        costPanel.setSecondTitle("Survival Rate: 10%");
+                        costPanel.setSecondTitleColor(Misc.getNegativeHighlightColor());
 
 //                        for(OperationIntel.Input input : intel.getInputs()) {
 //                            costPanel.addCost(input.getCommodityID(), "(text)", Misc.getGrayColor());
@@ -516,6 +514,7 @@ public class OperationInteractionDialogPlugin implements InteractionDialogPlugin
             costPanel.addOrUpdateCost(input.getCommodityID(), -amount, clr);
         }
 
+//        costPanel.setSecondTitle("                         " + 5 * batches + "% survival rate");
         costPanel.update();
 
         batchesDisplayedAtLastUpdate += batches;

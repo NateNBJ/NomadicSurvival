@@ -204,6 +204,7 @@ public class SearchIntel extends BaseIntelPlugin {
 
         if(ModPlugin.SHOW_OP_FILTERS) {
             boolean headingStillNeeded = true;
+            Set<OperationType> opsAlreadyShown = new HashSet<>();
 //            Set<String> commoditiesToUnselect = new HashSet<>();
             Map<CommoditySpecAPI, Set<OperationType>> ops = filterByInput
                     ? getKnownOpsByInput()
@@ -238,7 +239,7 @@ public class SearchIntel extends BaseIntelPlugin {
                 }
 
                 for (OperationType type : ops.get(spec)) {
-                    if (ops.get(spec).size() > 1 || moreThanOneCommoditySelected) {
+                    if ((ops.get(spec).size() > 1 || moreThanOneCommoditySelected) && !opsAlreadyShown.contains(type)) {
                         if (headingStillNeeded) {
                             info.addSectionHeading("Filter by Operation Type", Alignment.MID, 15);
                             headingStillNeeded = false;
@@ -247,6 +248,7 @@ public class SearchIntel extends BaseIntelPlugin {
                         }
 
                         addCheckButton(Util.getLengthLimitedString(type.getPlaceName(), 20), type);
+                        opsAlreadyShown.add(type);
                     }
                 }
             }
