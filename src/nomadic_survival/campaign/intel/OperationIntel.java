@@ -12,7 +12,6 @@ import com.fs.starfarer.api.impl.campaign.ids.Submarkets;
 import com.fs.starfarer.api.impl.campaign.ids.Tags;
 import com.fs.starfarer.api.impl.campaign.intel.BaseIntelPlugin;
 import com.fs.starfarer.api.impl.campaign.procgen.ConditionGenDataSpec;
-import com.fs.starfarer.api.impl.campaign.rulecmd.AddRemoveCommodity;
 import com.fs.starfarer.api.ui.IntelUIAPI;
 import com.fs.starfarer.api.ui.SectorMapAPI;
 import com.fs.starfarer.api.ui.TooltipMakerAPI;
@@ -113,9 +112,88 @@ public class OperationIntel extends BaseIntelPlugin {
     PlanetAPI planet;
     String typeID;
     long timestampOfLastVisit = Long.MIN_VALUE;
-    int abundanceAtLastVisit = 0, excessStored = 0;
+    int abundanceAtLastVisit = 0, excessStored = 0, opsPerformed = 0;
     float abundancePerMonthFraction = 0, abundanceCapacityFraction = 0;
     boolean isSkillRequired;
+
+    transient boolean[] rareDropResults;
+    transient float[] luckResults;
+
+    void populateRareDropResults() {
+        int seed = (planet.getId() + typeID).hashCode();
+        Random rng = new Random(seed);
+        OperationType type = getType();
+        int successesThisBatch = 0;
+        float batchSize = (1f / type.getRareOutputChance()) * 2f; // Each batch should have between 1 and 3 successes
+        float nextBatchStart = batchSize;
+        float average = 0.5f;
+        float deviationThreshold = 1f;
+
+        rareDropResults = new boolean[100 + rng.nextInt(100)];
+
+        for (int i = 0; i < rareDropResults.length; ++i) {
+            boolean success;
+
+            // Consider overriding to ensure the RNG *seems* random
+            if(successesThisBatch >= 3) success = false; // No more than 3 successes per batch
+            else if(successesThisBatch <= 0 && i > nextBatchStart - 1f) success = true; // At least one success per batch
+            else if(i > batchSize && Math.abs(type.getRareOutputChance() - average) > deviationThreshold) {
+                // Ensure the actual average success rate is close to the expected success rate
+                success = type.getRareOutputChance() - average > 0;
+            } else success = rng.nextFloat() <= type.getRareOutputChance(); // Permit true RNG
+
+            // Start the next batch, if necessary
+            if(i > nextBatchStart) {
+                nextBatchStart += batchSize;
+                successesThisBatch = 0;
+            }
+
+            deviationThreshold = type.getRareOutputChance() * (0.05f + 0.2f * (1f - i / (float)rareDropResults.length));
+            average += ((success ? 1 : 0) - average) / (i + 1f);
+            successesThisBatch += success ? 1 : 0;
+            rareDropResults[i] = success;
+        }
+    }
+    float getLuckForOp(int opNumber) {
+        if(luckResults == null) {
+            int seed = (planet.getId() + typeID).hashCode();
+            Random rng = new Random(seed);
+            OperationType type = getType();
+            float average = 0.5f;
+            float deviationThreshold = 1f;
+
+            luckResults = new float[100 + rng.nextInt(100)];
+
+            for (int i = 0; i < luckResults.length; ++i) {
+                float result = rng.nextFloat();
+                float diff = average - 0.5f;
+
+                // Ensure the actual average is close to the expected average
+                if(i > 5 && Math.abs(diff) > deviationThreshold) {
+                    if(diff < 0f && result < 0.5f) result += 0.5f;
+                    else if(diff > 0 && result > 0.5f) result -= 0.5f;
+                }
+
+                deviationThreshold = 0.01f + 0.12f * (1f - i / (float)luckResults.length);
+                average += (result - average) / (i + 1f);
+                luckResults[i] = result;
+
+                // TODO remove this stuff
+//                StringBuilder sb = new StringBuilder();
+//
+//                for(float n = 0.05f; n < result; n += 0.1f) {
+//                    sb.append("|");
+//                }
+//
+//                Console.showMessage(sb);
+//                Console.showMessage((int)(average * 100) + "");
+            }
+
+//            Console.showMessage("Average: " + average);
+        }
+
+        return luckResults[opNumber % luckResults.length];
+    }
 
     public void register() {
         if(!INSTANCE_REGISTRY.containsKey(planet.getId())) {
@@ -323,34 +401,39 @@ public class OperationIntel extends BaseIntelPlugin {
         return excessStored;
     }
     public void setExcessStored(int excess) { excessStored = excess; }
+    public int getOpsPerformed() { return opsPerformed; }
+    public void incrementOpsPerformed(int numberOfOps) { opsPerformed += numberOfOps; }
     public void retrieveExcess(TextPanelAPI text, OperationInteractionDialogPlugin dialog) {
         int gained = getExcessStored();
 
         setExcessStored(0);
-        receiveOutput(text, gained, dialog);
+        receiveOutput(text, gained, 0, dialog);
     }
-    public void receiveOutput(TextPanelAPI text, int gained, OperationInteractionDialogPlugin dialog) {
+    public void receiveOutput(TextPanelAPI text, int gained, int batchesPerformed, OperationInteractionDialogPlugin dialog) {
         CargoAPI cargo = dialog.getCargo(true);
+        OperationType type = getType();
+        CommoditySpecAPI output = type.getOutput();
         float cap = cargo.getSpaceLeft();
         float spacePerUnit = 1;
         float spaceRequired;
+        int stored = 0;
+        String outputName = output.getLowerCaseName();
+        String unitsOrNot = output.isPersonnel() ? "%s " : "%s units of ";
+        String message = "ERROR";
 
         if(cargo.getFleetData() == null) cap = Float.MAX_VALUE;
-        else if(getType().getOutput().isPersonnel()) cap = cargo.getFreeCrewSpace();
-        else if(getType().getOutput().isFuel()) cap = cargo.getFreeFuelSpace();
-        else spacePerUnit = getType().getOutput().getCargoSpace();
+        else if(output.isPersonnel()) cap = cargo.getFreeCrewSpace();
+        else if(output.isFuel()) cap = cargo.getFreeFuelSpace();
+        else spacePerUnit = output.getCargoSpace();
 
         spaceRequired = gained * spacePerUnit;
 
         if(spaceRequired > cap && cap > 0 && spacePerUnit > 0) {
-            int stored = (int)((gained - cap) / spacePerUnit);
-            String outputName = getType().getOutput().getLowerCaseName();
-            String unitsOrNot = getType().getOutput().isPersonnel() ? "%s " : "%s units of ";
-            String message;
+            stored = (int)((gained - cap) / spacePerUnit);
 
             if(isColonyStorageAvailable()) {
                 CargoAPI storage = getPlanet().getMarket().getSubmarket(Submarkets.SUBMARKET_STORAGE).getCargo();
-                storage.addCommodity(getType().getOutputID(), stored);
+                storage.addCommodity(type.getOutputID(), stored);
                 message = " were sent to colony storage due to insufficient fleet storage capacity.";
             } else {
                 setExcessStored(stored);
@@ -358,13 +441,45 @@ public class OperationIntel extends BaseIntelPlugin {
             }
 
             gained -= stored;
-            AddRemoveCommodity.addCommodityGainText(getType().getOutputID(), gained, text);
-            text.addPara(unitsOrNot + outputName + message, Misc.getHighlightColor(), "" + stored);
-        } else {
-            AddRemoveCommodity.addCommodityGainText(getType().getOutputID(), gained, text);
         }
 
-        cargo.addCommodity(getType().getOutputID(), gained);
+        Util.adjustCommodityWithMessage(type.getOutputID(), gained, cargo, text);
+        checkForRareDrops(text, batchesPerformed, cargo);
+
+        if(stored > 0) text.addPara(unitsOrNot + outputName + message, Misc.getHighlightColor(), "" + stored);
+    }
+    public void checkForRareDrops(TextPanelAPI text, int batchesPerformed, CargoAPI cargo) {
+        OperationType type = getType();
+
+        if(type.isRareOutputSource() && batchesPerformed > 0) {
+            int rareDrops = 0;
+
+            if(rareDropResults == null) populateRareDropResults();
+
+            if(type.getRareOutputId().equals(Commodities.AI_CORES)) {
+                int gamma = 0, beta = 0, alpha = 0;
+
+                for(int i = opsPerformed; i < opsPerformed + batchesPerformed; ++i) {
+                    if(rareDropResults[i % rareDropResults.length]) {
+                        float luck = getLuckForOp(i);
+
+                        if(luck > 0.95f) ++alpha;
+                        else if(luck > 0.75f) ++beta;
+                        else ++gamma;
+                    }
+                }
+
+                if(gamma > 0) Util.adjustCommodityWithMessage("gamma_core", gamma, cargo, text);
+                if(beta > 0) Util.adjustCommodityWithMessage("beta_core", beta, cargo, text);
+                if(alpha > 0) Util.adjustCommodityWithMessage("alpha_core", alpha, cargo, text);
+            } else {
+                for(int i = opsPerformed; i < opsPerformed + batchesPerformed; ++i) {
+                    rareDrops += rareDropResults[i % rareDropResults.length] ? 1 : 0;
+                }
+
+                Util.adjustCommodityWithMessage(type.getRareOutputId(), rareDrops, cargo, text);
+            }
+        }
     }
     public List<Input> getInputs() {
         List<Input> retVal = new ArrayList<>(getType().getInputs().size());
@@ -420,8 +535,8 @@ public class OperationIntel extends BaseIntelPlugin {
             if(getType().getFirstVisitData() > 0) {
                 CargoAPI cargo = Global.getSector().getPlayerFleet().getCargo();
                 CommoditySpecAPI dataSpec = Global.getSector().getEconomy().getCommoditySpec(ModPlugin.DATA_COMMODITY_ID);
-                cargo.addCommodity(ModPlugin.DATA_COMMODITY_ID, getType().getFirstVisitData());
-                AddRemoveCommodity.addCommodityGainText(ModPlugin.DATA_COMMODITY_ID, getType().getFirstVisitData(), text);
+
+                Util.adjustCommodityWithMessage(ModPlugin.DATA_COMMODITY_ID, getType().getFirstVisitData(), cargo, text);
 
                 Global.getSoundPlayer().playUISound(dataSpec.getSoundIdDrop(), 1, 1);
             }
@@ -614,6 +729,13 @@ public class OperationIntel extends BaseIntelPlugin {
             info.setTextWidthOverride(0);
 
             showHazardCostAdjustment(info, ListInfoMode.INTEL);
+
+            if(getType().isRareOutputSource()) {
+                String findChance = (int) (getType().getRareOutputChance() * 100) + "%";
+
+                info.addPara("There is also a %s chance to recover %s for every 5,000 credits worth of materials recycled.", 10,
+                        Misc.getHighlightColor(), findChance, getType().getRareOutput().getLowerCaseName());
+            }
         } else {
             info.addPara("Expected outcome for each " + getType().getBatchName() + ":", 10);
             info.setBulletedListMode("    - ");
@@ -664,6 +786,13 @@ public class OperationIntel extends BaseIntelPlugin {
                 info.addPara(para + ".", 10, hl, Misc.getDGSCredits(low), Misc.getDGSCredits(high));
 
                 showHazardCostAdjustment(info, ListInfoMode.INTEL);
+            }
+
+            if(getType().isRareOutputSource()) {
+                String findChance = (int) (getType().getRareOutputChance() * 100) + "%";
+
+                info.addPara("There is also a %s chance for each " + getType().getBatchName() + " to find %s.", 10,
+                        Misc.getHighlightColor(), findChance, getType().getRareOutput().getLowerCaseName());
             }
         }
 

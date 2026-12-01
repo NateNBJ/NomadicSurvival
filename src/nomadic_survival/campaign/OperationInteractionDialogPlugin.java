@@ -10,7 +10,6 @@ import com.fs.starfarer.api.combat.EngagementResultAPI;
 import com.fs.starfarer.api.impl.PlayerFleetPersonnelTracker;
 import com.fs.starfarer.api.impl.campaign.ids.Commodities;
 import com.fs.starfarer.api.impl.campaign.ids.Submarkets;
-import com.fs.starfarer.api.impl.campaign.rulecmd.AddRemoveCommodity;
 import com.fs.starfarer.api.ui.Alignment;
 import com.fs.starfarer.api.ui.TooltipMakerAPI;
 import com.fs.starfarer.api.ui.ValueDisplayMode;
@@ -91,8 +90,7 @@ public class OperationInteractionDialogPlugin implements InteractionDialogPlugin
     }
 
     protected void removeCommodity(CargoAPI cargo, String commodityId, int amountLost) {
-        cargo.removeCommodity(commodityId, amountLost);
-        AddRemoveCommodity.addCommodityLossText(commodityId, amountLost, text);
+        Util.adjustCommodityWithMessage(commodityId, -amountLost, cargo, text);
 
         if(commodityId.equals(Commodities.MARINES) && cargo.equals(playerFleet.getCargo())) {
             PlayerFleetPersonnelTracker personnel = PlayerFleetPersonnelTracker.getInstance();
@@ -186,12 +184,22 @@ public class OperationInteractionDialogPlugin implements InteractionDialogPlugin
                                             "performance.", Misc.getHighlightColor(), (int)(minCrew - currCrew) + "");
                         }
 
+                        if(type.isRareOutputSource()) {
+                            String findChance = (int)(type.getRareOutputChance() * 100) + "%";
+
+                            text.addPara("There is also a %s chance for each " + type.getBatchName() + " to find %s.",
+                                    Misc.getHighlightColor(), findChance, type.getRareOutput().getLowerCaseName());
+                        }
+
                         costPanel = text.addCostPanel("Projected outcome:", COST_HEIGHT, Misc.getBasePlayerColor(),
                                 Misc.getDarkPlayerColor());
                         costPanel.setNumberOnlyMode(true);
                         costPanel.setWithBorder(false);
                         costPanel.setAlignment(Alignment.LMID);
                         costPanel.setComWidthOverride(120);
+//
+//                        costPanel.setSecondTitleColor(MarketCMD.RaidDangerLevel.HIGH.color);
+//                        costPanel.setSecondTitle("Survival Rate: 10%");
 
 //                        for(OperationIntel.Input input : intel.getInputs()) {
 //                            costPanel.addCost(input.getCommodityID(), "(text)", Misc.getGrayColor());
@@ -367,7 +375,8 @@ public class OperationInteractionDialogPlugin implements InteractionDialogPlugin
                     if(useAbundance) intel.adjustAbundance(-selectedBatches * type.getOutputCountPerBatch());
                 }
 
-                intel.receiveOutput(text, gained, this);
+                intel.receiveOutput(text, gained, batchesPerformed, this);
+                intel.incrementOpsPerformed(batchesPerformed);
                 intel.incurRepHitIfTrespass(text);
 
                 if(intel.getExcessStored() > 0) {

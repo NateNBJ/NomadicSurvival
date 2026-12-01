@@ -14,6 +14,7 @@ import com.fs.starfarer.api.impl.campaign.ids.MemFlags;
 import com.fs.starfarer.api.impl.campaign.ids.Tags;
 import com.fs.starfarer.api.impl.campaign.intel.GenericMissionManager;
 import com.fs.starfarer.api.impl.campaign.procgen.ConditionGenDataSpec;
+import com.fs.starfarer.api.impl.campaign.rulecmd.AddRemoveCommodity;
 import com.fs.starfarer.api.util.Misc;
 import com.fs.starfarer.api.util.WeightedRandomPicker;
 import com.fs.starfarer.campaign.CampaignPlanet;
@@ -386,5 +387,14 @@ public class Util {
         }
 
         return false;
+    }
+    public static void adjustCommodityWithMessage(String commodityID, int amount, CargoAPI cargo, TextPanelAPI text) {
+        if(amount > 0) {
+            cargo.addCommodity(commodityID, amount);
+            AddRemoveCommodity.addCommodityGainText(commodityID, amount, text);
+        } else if(amount < 0) {
+            cargo.removeCommodity(commodityID, -amount);
+            AddRemoveCommodity.addCommodityLossText(commodityID, amount, text);
+        }
     }
 }

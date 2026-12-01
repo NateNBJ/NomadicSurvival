@@ -75,11 +75,11 @@ public class OperationType {
     }
 
     private Set<String> tags = new HashSet<>();
-    private String id, name, requiredConditionGroup, outputID, skillReqID, skillReqExcuse,
+    private String id, name, requiredConditionGroup, outputID, rareOutputId, skillReqID, skillReqExcuse,
             shortName, placeDesc, introProse, placeName, batchName, batchDoName, despoilName, despoilDesc, batchesName,
             stillAvailableProse, blacklistedConditionID = null;
     private float occurrenceWeight, hazardScale, abundanceCostMult, skillReqChance,
-            hazardReduction, despoilYieldMult;
+            hazardReduction, despoilYieldMult, rareOutputChance;
     private int maxAbundance, minAbundance, maxAbundancePerMonth, minAbundancePerMonth, occurrenceLimit, firstVisitData, outputCount;
     private boolean abundanceRequired, despoilPreventsRegen, despoilRequiresSkill;
     private List<Input> inputs = new ArrayList<>();
@@ -132,6 +132,8 @@ public class OperationType {
     public String getStillAvailableProse() {
         return stillAvailableProse;
     }
+    public String getRareOutputId() { return rareOutputId; }
+    public float getRareOutputChance() { return rareOutputChance; }
     public float getBaseOccurrenceWeight() {
         return occurrenceWeight;
     }
@@ -198,6 +200,9 @@ public class OperationType {
                 : outputCount;
     }
     public boolean isRisky() { return tags.contains(Tags.RISKY); }
+    public boolean isRareOutputSource() {
+        return rareOutputId != null && !rareOutputId.isEmpty() && rareOutputChance > 0f;
+    }
     public Set<String> getTags() {
         return tags;
     }
@@ -220,6 +225,9 @@ public class OperationType {
     public List<Input> getInputs() { return inputs; }
     public CommoditySpecAPI getOutput() {
         return Global.getSector().getEconomy().getCommoditySpec(outputID);
+    }
+    public CommoditySpecAPI getRareOutput() {
+        return Global.getSector().getEconomy().getCommoditySpec(rareOutputId);
     }
     public int getOutputValuePerBatch() {
         return getOutput() == null ? 1 : getOutputCountPerBatch() * (int)getOutput().getBasePrice();
@@ -361,6 +369,10 @@ public class OperationType {
         this.outputCount = count;
         this.outputID = commodityID;
     }
+    public void setRareOutput(float percentChance, String commodityID) {
+        this.rareOutputChance = percentChance / 100f;
+        this.rareOutputId = commodityID;
+    }
     public void setInput(int index, int baseCount, String commodityId) {
         if(index < 0 || index > 2) throw new IllegalArgumentException("The index must be at least 0 and at most 2");
 
@@ -423,6 +435,8 @@ public class OperationType {
         // Transaction data
         outputCount = data.optInt("output_count", 1);
         outputID = data.getString("output_id");
+        rareOutputChance = (float) data.optDouble("rare_output_chance", 0.0);
+        rareOutputId = data.getString("rare_output_id");
         hazardScale = (float) data.getDouble("hazard_scale");
         hazardReduction = (float) data.getDouble("hazard_reduction");
 

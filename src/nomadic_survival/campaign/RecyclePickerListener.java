@@ -49,8 +49,17 @@ public class RecyclePickerListener implements CargoPickerListener {
         int outputGained = getOutputCount(inputValue);
 
         if (outputGained > 0) {
-            playerCargo.addCommodity(out.getId(), outputGained);
-            AddRemoveCommodity.addCommodityGainText(out.getId(), outputGained, text);
+            Util.adjustCommodityWithMessage(out.getId(), outputGained, playerCargo, text);
+        }
+
+        if(intel.getType().isRareOutputSource()) {
+            int opCountEquivalent = (int)Math.floor(inputValue / 5000f);
+            float remainder = inputValue - opCountEquivalent * 5000f;
+
+            if(remainder / 5000f > Math.random()) ++opCountEquivalent;
+
+            intel.checkForRareDrops(text, opCountEquivalent, playerCargo);
+            intel.incrementOpsPerformed(opCountEquivalent);
         }
 
         intel.incurRepHitIfTrespass(text);
@@ -106,6 +115,13 @@ public class RecyclePickerListener implements CargoPickerListener {
         panel.addToGrid(0, 2, "Space left in " + Util.getCargoTypeName(out), "" + (int)spaceLeft,
                 spaceLeft <= 0 ? Misc.getNegativeHighlightColor() : Misc.getHighlightColor());
         panel.addGrid(pad);
+
+        if(intel.getType().isRareOutputSource()) {
+            String findChance = (int) (intel.getType().getRareOutputChance() * 100) + "%";
+
+            panel.addPara("There is also a %s chance to recover %s for every 5,000 credits worth of materials recycled.", 10,
+                    Misc.getHighlightColor(), findChance, intel.getType().getRareOutput().getLowerCaseName());
+        }
     }
     public int getOutputCount(float inputValue) {
         CommoditySpecAPI out = intel.getType().getOutput();
