@@ -622,6 +622,19 @@ public class OperationIntel extends BaseIntelPlugin {
             }
         }
     }
+    public void showRareFindMessageIfNecessary(Object info) {
+        if(getType().isRareOutputSource()) {
+            String findChance = (int) (getType().getRareOutputChance() * 100) + "%";
+            String findOrYield = getType().isAnyInputPersonnel() ? "find" : "yield";
+            String msg = "There is also a %s chance for each " + getType().getBatchName() + " to " + findOrYield + " %s.";
+
+            if(info instanceof TooltipMakerAPI) {
+                ((TooltipMakerAPI)info).addPara(msg, 10, Misc.getHighlightColor(), findChance, getType().getRareOutputName());
+            } else if(info instanceof TextPanelAPI) {
+                ((TextPanelAPI)info).addPara(msg, Misc.getHighlightColor(), findChance, getType().getRareOutputName());
+            } else throw new RuntimeException("Invalid argument type provided: " + info.getClass());
+        }
+    }
     public TooltipMakerAPI showSkillInfoIfRelevant(TooltipMakerAPI info, ListInfoMode mode) {
         if(mode == ListInfoMode.IN_DESC) info.setParaSmallInsignia();
 
@@ -797,12 +810,7 @@ public class OperationIntel extends BaseIntelPlugin {
                 showHazardCostAdjustment(info, ListInfoMode.INTEL);
             }
 
-            if(getType().isRareOutputSource()) {
-                String findChance = (int) (getType().getRareOutputChance() * 100) + "%";
-
-                info.addPara("There is also a %s chance for each " + getType().getBatchName() + " to find %s.", 10,
-                        Misc.getHighlightColor(), findChance, getType().getRareOutputName());
-            }
+            showRareFindMessageIfNecessary(info);
         }
 
         return info;

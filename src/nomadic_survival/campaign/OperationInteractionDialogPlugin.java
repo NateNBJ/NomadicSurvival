@@ -184,12 +184,7 @@ public class OperationInteractionDialogPlugin implements InteractionDialogPlugin
                                             "performance.", Misc.getHighlightColor(), (int)(minCrew - currCrew) + "");
                         }
 
-                        if(type.isRareOutputSource()) {
-                            String findChance = (int)(type.getRareOutputChance() * 100) + "%";
-
-                            text.addPara("There is also a %s chance for each " + type.getBatchName() + " to find %s.",
-                                    Misc.getHighlightColor(), findChance, type.getRareOutputName());
-                        }
+                        intel.showRareFindMessageIfNecessary(text);
 
                         costPanel = text.addCostPanel("Projected outcome:", COST_HEIGHT, Misc.getBasePlayerColor(),
                                 Misc.getDarkPlayerColor());
