@@ -120,7 +120,7 @@ public class RecyclePickerListener implements CargoPickerListener {
             String findChance = (int) (intel.getType().getRareOutputChance() * 100) + "%";
 
             panel.addPara("There is also a %s chance to recover %s for every 5,000 credits worth of materials recycled.", 10,
-                    Misc.getHighlightColor(), findChance, intel.getType().getRareOutput().getLowerCaseName());
+                    Misc.getHighlightColor(), findChance, intel.getType().getRareOutputName());
         }
     }
     public int getOutputCount(float inputValue) {

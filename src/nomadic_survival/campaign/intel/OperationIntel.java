@@ -12,6 +12,7 @@ import com.fs.starfarer.api.impl.campaign.ids.Submarkets;
 import com.fs.starfarer.api.impl.campaign.ids.Tags;
 import com.fs.starfarer.api.impl.campaign.intel.BaseIntelPlugin;
 import com.fs.starfarer.api.impl.campaign.procgen.ConditionGenDataSpec;
+import com.fs.starfarer.api.impl.campaign.rulecmd.AddRemoveCommodity;
 import com.fs.starfarer.api.ui.IntelUIAPI;
 import com.fs.starfarer.api.ui.SectorMapAPI;
 import com.fs.starfarer.api.ui.TooltipMakerAPI;
@@ -477,7 +478,15 @@ public class OperationIntel extends BaseIntelPlugin {
                     rareDrops += rareDropResults[i % rareDropResults.length] ? 1 : 0;
                 }
 
-                Util.adjustCommodityWithMessage(type.getRareOutputId(), rareDrops, cargo, text);
+                if(rareDrops > 0) {
+                    if(type.isRareOutputSpecial()) {
+                        cargo.addSpecial(new SpecialItemData(type.getRareOutputId(), null), rareDrops);
+                        CargoStackAPI stack = Global.getFactory().createCargoStack(CargoAPI.CargoItemType.SPECIAL,
+                                new SpecialItemData(type.getRareOutputId(), null), null);
+                        stack.setSize(rareDrops);
+                        AddRemoveCommodity.addStackGainText(stack, text);
+                    } else Util.adjustCommodityWithMessage(type.getRareOutputId(), rareDrops, cargo, text);
+                }
             }
         }
     }
@@ -734,7 +743,7 @@ public class OperationIntel extends BaseIntelPlugin {
                 String findChance = (int) (getType().getRareOutputChance() * 100) + "%";
 
                 info.addPara("There is also a %s chance to recover %s for every 5,000 credits worth of materials recycled.", 10,
-                        Misc.getHighlightColor(), findChance, getType().getRareOutput().getLowerCaseName());
+                        Misc.getHighlightColor(), findChance, getType().getRareOutputName());
             }
         } else {
             info.addPara("Expected outcome for each " + getType().getBatchName() + ":", 10);
@@ -792,7 +801,7 @@ public class OperationIntel extends BaseIntelPlugin {
                 String findChance = (int) (getType().getRareOutputChance() * 100) + "%";
 
                 info.addPara("There is also a %s chance for each " + getType().getBatchName() + " to find %s.", 10,
-                        Misc.getHighlightColor(), findChance, getType().getRareOutput().getLowerCaseName());
+                        Misc.getHighlightColor(), findChance, getType().getRareOutputName());
             }
         }
 

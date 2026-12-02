@@ -200,8 +200,14 @@ public class OperationType {
                 : outputCount;
     }
     public boolean isRisky() { return tags.contains(Tags.RISKY); }
+    public boolean isRiskyForPersonnel() {
+        return isRisky() && isAnyInputPersonnel();
+    }
     public boolean isRareOutputSource() {
         return rareOutputId != null && !rareOutputId.isEmpty() && rareOutputChance > 0f;
+    }
+    public boolean isRareOutputSpecial() {
+        return !Global.getSector().getEconomy().getAllCommodityIds().contains(rareOutputId);
     }
     public Set<String> getTags() {
         return tags;
@@ -222,12 +228,21 @@ public class OperationType {
 
         return false;
     }
+    public boolean isAnyInputPersonnel() {
+        for(Input in : inputs) {
+            if(in.getCommodity().isPersonnel()) return true;
+        }
+
+        return false;
+    }
     public List<Input> getInputs() { return inputs; }
     public CommoditySpecAPI getOutput() {
         return Global.getSector().getEconomy().getCommoditySpec(outputID);
     }
-    public CommoditySpecAPI getRareOutput() {
-        return Global.getSector().getEconomy().getCommoditySpec(rareOutputId);
+    public String getRareOutputName() {
+        return isRareOutputSpecial()
+                ? Global.getSettings().getSpecialItemSpec(rareOutputId).getName()
+                : Global.getSector().getEconomy().getCommoditySpec(rareOutputId).getLowerCaseName();
     }
     public int getOutputValuePerBatch() {
         return getOutput() == null ? 1 : getOutputCountPerBatch() * (int)getOutput().getBasePrice();
@@ -369,9 +384,9 @@ public class OperationType {
         this.outputCount = count;
         this.outputID = commodityID;
     }
-    public void setRareOutput(float percentChance, String commodityID) {
+    public void setRareOutput(float percentChance, String itemID) {
         this.rareOutputChance = percentChance / 100f;
-        this.rareOutputId = commodityID;
+        this.rareOutputId = itemID;
     }
     public void setInput(int index, int baseCount, String commodityId) {
         if(index < 0 || index > 2) throw new IllegalArgumentException("The index must be at least 0 and at most 2");

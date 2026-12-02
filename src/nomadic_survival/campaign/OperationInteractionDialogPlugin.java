@@ -188,7 +188,7 @@ public class OperationInteractionDialogPlugin implements InteractionDialogPlugin
                             String findChance = (int)(type.getRareOutputChance() * 100) + "%";
 
                             text.addPara("There is also a %s chance for each " + type.getBatchName() + " to find %s.",
-                                    Misc.getHighlightColor(), findChance, type.getRareOutput().getLowerCaseName());
+                                    Misc.getHighlightColor(), findChance, type.getRareOutputName());
                         }
 
                         costPanel = text.addCostPanel("Projected outcome:", COST_HEIGHT, Misc.getBasePlayerColor(),
