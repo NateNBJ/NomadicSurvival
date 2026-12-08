@@ -73,7 +73,7 @@ public class SUN_NS_ShowAvailablePlanetaryOperations extends BaseCommandPlugin {
                     CampaignScript.setShouldActivateFreeRefitState(true);
 
                     // This op is irrelevant if the planet has a market, so don't show it
-                    if(!planet.getMarket().isPlanetConditionMarketOnly()) continue;
+                    if(planet.getMarket() != null && !planet.getMarket().isPlanetConditionMarketOnly()) continue;
                 }
 
                 TooltipMakerAPI iwt = tt.beginImageWithText(op.getIcon(), 20);
