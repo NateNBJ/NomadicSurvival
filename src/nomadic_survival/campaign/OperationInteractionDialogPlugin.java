@@ -308,6 +308,7 @@ public class OperationInteractionDialogPlugin implements InteractionDialogPlugin
                 clearExchangeDisplay(); // Must be called before useAbundance is changed to work properly
                 useAbundance = !useAbundance;
                 recalculateBatchLimit();
+                updateExchangeDisplay(selectedBatches);
                 optionSelected(null, OptionId.CONSIDER);
             } break;
             case TOGGLE_INPUT_STORAGE: {
