@@ -635,8 +635,13 @@ public class OperationIntel extends BaseIntelPlugin {
             } else throw new RuntimeException("Invalid argument type provided: " + info.getClass());
         }
     }
+    public void removeSkillRequirement() {
+        isSkillRequired = false;
+    }
     public TooltipMakerAPI showSkillInfoIfRelevant(TooltipMakerAPI info, ListInfoMode mode) {
         if(mode == ListInfoMode.IN_DESC) info.setParaSmallInsignia();
+
+        boolean showBypassInfo = mode == ListInfoMode.INTEL && !isRequiredSkillKnown() && getType().isSkillBypassAvailable();
 
         if(isSkillRequired()) {
             String para = getType().getSkillReqExcuse() + ". ";
@@ -663,7 +668,24 @@ public class OperationIntel extends BaseIntelPlugin {
 
             para += getType().getShortName().toLowerCase() + " on this planet.";
 
+            if(showBypassInfo) {
+                para += " Alternatively, you could permanently enable this operation by "
+                        + getType().getSkillBypassExplanation() + ". Required resources:";
+            }
+
             info.addPara(para, mode == ListInfoMode.IN_DESC ? 0 :10, Misc.getTextColor(), hl, skillName);
+
+            if(showBypassInfo) {
+                CargoAPI bypassCost = Global.getFactory().createCargo(true);
+                String[] res = getType().getSkillBypassRes();
+                int[] quant = getType().getSkillBypassQuantities();
+
+                for(int i = 0; i < res.length; ++i) {
+                    bypassCost.addCommodity(res[i], quant[i]);
+                }
+
+                info.showCargo(bypassCost, 4, false, 5);
+            }
         }
 
         return info;

@@ -74,18 +74,20 @@ public class OperationType {
         return listToModifyAndReturn;
     }
 
-    private Set<String> tags = new HashSet<>();
+    private final Set<String> tags = new HashSet<>();
     private String id, name, requiredConditionGroup, outputID, rareOutputId, skillReqID, skillReqExcuse,
             shortName, placeDesc, introProse, placeName, batchName, batchDoName, despoilName, despoilDesc, batchesName,
-            stillAvailableProse, blacklistedConditionID = null;
+            stillAvailableProse, blacklistedConditionID = null, skillBypassExplanation;
     private float occurrenceWeight, hazardScale, abundanceCostMult, skillReqChance,
             hazardReduction, despoilYieldMult, rareOutputChance;
     private int maxAbundance, minAbundance, maxAbundancePerMonth, minAbundancePerMonth, occurrenceLimit, firstVisitData, outputCount;
     private boolean abundanceRequired, despoilPreventsRegen, despoilRequiresSkill;
-    private List<Input> inputs = new ArrayList<>();
-    private Set<String>
+    private final List<Input> inputs = new ArrayList<>();
+    private final Set<String>
             planetTypesWhereAvailable = new HashSet<>(),
             planetTypesBlacklist = new HashSet<>();
+    private String[] skillBypassRes;
+    private int[] skillBypassQuantities;
 
     public String getId() {
         return id;
@@ -133,6 +135,9 @@ public class OperationType {
         return stillAvailableProse;
     }
     public String getRareOutputId() { return rareOutputId; }
+    public String getSkillBypassExplanation() {
+        return skillBypassExplanation;
+    }
     public float getRareOutputChance() { return rareOutputChance; }
     public float getBaseOccurrenceWeight() {
         return occurrenceWeight;
@@ -209,6 +214,12 @@ public class OperationType {
     public boolean isRareOutputSpecial() {
         return !Global.getSector().getEconomy().getAllCommodityIds().contains(rareOutputId);
     }
+    public boolean isSkillBypassAvailable() {
+        return skillBypassRes != null
+                && skillBypassQuantities != null
+                && skillBypassExplanation != null
+                && !skillBypassExplanation.isEmpty();
+    }
     public Set<String> getTags() {
         return tags;
     }
@@ -217,6 +228,12 @@ public class OperationType {
     }
     public Set<String> getPlanetTypesBlacklist() {
         return planetTypesBlacklist;
+    }
+    public String[] getSkillBypassRes() {
+        return skillBypassRes;
+    }
+    public int[] getSkillBypassQuantities() {
+        return skillBypassQuantities;
     }
 
     public boolean isRecycleOp() { return tags.contains(Tags.RECYCLE); }
@@ -438,6 +455,7 @@ public class OperationType {
         batchesName = data.getString("batches_name");
         batchDoName = data.getString("batch_do_name");
         stillAvailableProse = data.getString("still_available_prose");
+        skillBypassExplanation = data.getString("skill_bypass_explanation");
 
         // Occurence and availability
         requiredConditionGroup = data.optString("required_condition_group", NO_CONDITION_REQUIRED);
@@ -545,6 +563,21 @@ public class OperationType {
             INSTANCE_REGISTRY.put(id, this);
 
             Global.getSector().getPersistentData().put(OCCURRENCE_COUNT_ID_PREFIX + getId(), 0);
+        }
+
+        String sbCost = data.getString("skill_bypass_cost");
+
+        if(sbCost != null && !sbCost.isEmpty() && skillBypassExplanation != null && !skillBypassExplanation.isEmpty()) {
+            String[] bypassCosts = sbCost.split(",");
+            skillBypassRes = new String[bypassCosts.length];
+            skillBypassQuantities = new int[bypassCosts.length];
+
+            for(int i = 0; i < bypassCosts.length; ++i) {
+                String[] split = bypassCosts[i].trim().split(" ");
+
+                skillBypassRes[i] = split[1].trim();
+                skillBypassQuantities[i] = Integer.parseInt(split[0].trim());
+            }
         }
     }
 }

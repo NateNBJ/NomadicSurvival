@@ -37,12 +37,15 @@ public class OperationInteractionDialogPlugin implements InteractionDialogPlugin
         DESPOIL,
         RETRIEVE,
         RETRIEVE_AND_LEAVE,
+        SKILL_BYPASS,
+        SKILL_BYPASS_CONFIRM,
         CONFIRM,
         BACK,
         LEAVE,
     }
     public static final String SELECTOR_ID = "sun_ns_selector";
     public static final String TOOLTIP_NEEDS_SHOWN_KEY = "sun_ns_tooltipHasNotBeenShown";
+    public static final int COST_PANEL_WIDTH = 120;
 
     protected InteractionDialogAPI dialog;
     protected TextPanelAPI text;
@@ -129,18 +132,13 @@ public class OperationInteractionDialogPlugin implements InteractionDialogPlugin
 
                 intel.showVisitDescription(text);
 
-                if (intel.isAbundanceRelevant()) {
+                if (intel.isAbundanceRelevant() && intel.isRequiredSkillKnown()) {
                     intel.showAbundanceInfoIfRelevant(text.beginTooltip(), IntelInfoPlugin.ListInfoMode.IN_DESC);
                     text.addTooltip();
                 }
 
                 if (intel.isHazardRelevant() && intel.isRequiredSkillKnown()) {
                     intel.showHazardCostAdjustment(text.beginTooltip(), IntelInfoPlugin.ListInfoMode.IN_DESC);
-                    text.addTooltip();
-                }
-
-                if(intel.isSkillRequired()) {
-                    intel.showSkillInfoIfRelevant(text.beginTooltip(), IntelInfoPlugin.ListInfoMode.IN_DESC);
                     text.addTooltip();
                 }
 
@@ -151,6 +149,11 @@ public class OperationInteractionDialogPlugin implements InteractionDialogPlugin
                 }
 
                 optionSelected(null, OptionId.CONSIDER);
+
+                if(intel.isSkillRequired()) {
+                    intel.showSkillInfoIfRelevant(text.beginTooltip(), IntelInfoPlugin.ListInfoMode.IN_DESC);
+                    text.addTooltip();
+                }
 
                 for(BaseListener listener : BaseListener.getAll()) {
                     try { listener.onSiteVisited(intel, dialog, isFirstVisit); }
@@ -191,7 +194,7 @@ public class OperationInteractionDialogPlugin implements InteractionDialogPlugin
                         costPanel.setNumberOnlyMode(true);
                         costPanel.setWithBorder(false);
                         costPanel.setAlignment(Alignment.LMID);
-                        costPanel.setComWidthOverride(120);
+                        costPanel.setComWidthOverride(COST_PANEL_WIDTH);
                         costPanel.setSecondTitleColor(Misc.getNegativeHighlightColor());
 
 //                        for(OperationIntel.Input input : intel.getInputs()) {
@@ -237,7 +240,7 @@ public class OperationInteractionDialogPlugin implements InteractionDialogPlugin
                             + outputName + ".";
                 }
 
-                if(maxBatches > 0 && !type.isAbundanceRequired() && intel.isAbundanceAvailable()) {
+                if(maxBatches > 0 && !type.isAbundanceRequired() && intel.isAbundanceAvailable() && intel.isRequiredSkillKnown()) {
                     String toggleText = useAbundance
                             ? "Preserve easily exploited resources for later"
                             : "Extract the most easily exploited resources";
@@ -269,6 +272,10 @@ public class OperationInteractionDialogPlugin implements InteractionDialogPlugin
                 if(nopeReason == null) {
                     options.addOption("Decide not to " + type.getShortName().toLowerCase() + " at this time", OptionId.BACK, null);
                 } else {
+                    if(type.isSkillBypassAvailable()) {
+                        options.addOption("Consider " + type.getSkillBypassExplanation(), OptionId.SKILL_BYPASS, null);
+                    }
+
                     options.setEnabled(OptionId.CONFIRM, false);
                     options.addOption("Back", OptionId.BACK, null);
                 }
@@ -347,6 +354,51 @@ public class OperationInteractionDialogPlugin implements InteractionDialogPlugin
             case RETRIEVE_AND_LEAVE: {
                 intel.retrieveExcess(text, this);
                 optionSelected(null, OptionId.LEAVE);
+            } break;
+            case SKILL_BYPASS: {
+                boolean canAfford = true;
+                String[] res = type.getSkillBypassRes();
+                int[] quant = type.getSkillBypassQuantities();
+                CargoAPI cargo = getCargo(false);
+
+                for(int i = 0; i < res.length; ++i) {
+                    if(cargo.getCommodityQuantity(res[i]) < quant[i]) {
+                        canAfford = false;
+                        break;
+                    }
+                }
+
+                text.addPara("You consider "  + type.getSkillBypassExplanation()
+                        + ". This would permanently enable the operation without requiring specialized knowledge.");
+
+                Misc.showCost(text, "Resources: consumed (available)", true, COST_PANEL_WIDTH, null, null, res, quant, null);
+
+                if(canAfford) {
+                    text.addPara("Proceed?");
+                } else {
+                    text.addPara("You do not have the necessary resources.");
+                }
+
+                options.addOption("Confirm the order", OptionId.SKILL_BYPASS_CONFIRM);
+                options.addOption("Reconsider", OptionId.CONSIDER);
+                options.setEnabled(OptionId.SKILL_BYPASS_CONFIRM, canAfford);
+                options.setShortcut(OptionId.CONSIDER, Keyboard.KEY_ESCAPE, false, false, false, true);
+            } break;
+            case SKILL_BYPASS_CONFIRM: {
+                String[] res = type.getSkillBypassRes();
+                int[] quant = type.getSkillBypassQuantities();
+                CargoAPI cargo = getCargo(false);
+
+                for(int i = 0; i < res.length; ++i) {
+                    Util.adjustCommodityWithMessage(res[i], -quant[i], cargo, text);
+                }
+
+                text.addPara("Your orders were carried out without incident and you can now " + type.getShortName().toLowerCase() + " at this site.");
+
+                prevSelectedBatches = selectedBatches = 0;
+                isCostPanelCreationNeeded = true;
+                intel.removeSkillRequirement();
+                options.addOption("Continue", OptionId.INIT, null);
             } break;
             case CONFIRM: {
                 text.addPara("The operation was carried out successfully.");
@@ -452,46 +504,45 @@ public class OperationInteractionDialogPlugin implements InteractionDialogPlugin
                 CargoAPI tmp = Global.getFactory().createCargo(false);
 
                 if(nopeReason != null) {
-                    tooltip.addPara(nopeReason, Misc.getNegativeHighlightColor(), 0);
+                    tooltip.addPara(nopeReason, Misc.getTextColor(), 0);
                 } else {
                     String msg = "Base exchange value:\n" + String.format("%s - %s = ", out, in)
                             + Misc.getDGSCredits(out - in) + " (%s)";
                     tooltip.addPara(msg, 0, tc, out == in ? tc : diffHl, intel.getProfitabilityString(useAbundance));
+                    tooltip.addPara(selectedBatches <= 0 ? "You currently have:" : "After the operation you will have:", 10);
+                    tmp.addCommodity(intel.getType().getOutputID(), remaining);
+                    for(OperationIntel.Input input : intel.getInputs()) {
+                        have = getCargo(false).getCommodityQuantity(input.getCommodityID());
+                        remaining = have - input.getCountPerBatch(useAbundance) * selectedBatches;
+                        tmp.addCommodity(input.getCommodityID(), remaining);
+                    }
+                    tooltip.showCargo(tmp, 500, false, 0);
+
+                    if(!outputToColony) {
+                        CargoAPI outputCargo = getCargo(true);
+                        int space = 0;
+                        String type = null;
+                        CommoditySpecAPI output = intel.getType().getOutput();
+
+                        if(output.isFuel()) {
+                            space = (int)(outputCargo.getFreeFuelSpace() - fuelPerBatch * selectedBatches);
+                            type = "fuel storage space";
+                        } else if(output.isPersonnel()) {
+                            space = (int)(outputCargo.getFreeCrewSpace() - crewPerBatch * selectedBatches);
+                            type = "personnel quarters";
+                        } else {
+                            space = (int)(outputCargo.getSpaceLeft() - cargoPerBatch * selectedBatches);
+                            type = "cargo storage space";
+                        }
+
+                        if(type != null){
+                            if(space >= 0) tooltip.addPara("Remaining " + type + ": %s", 10, tc, hl, space + "");
+                            else tooltip.addPara("Insufficient " + type, Misc.getNegativeHighlightColor(), 10);
+                        }
+                    }
                 }
 
 //                    tooltip.setTextWidthOverride(329f);
-
-                tooltip.addPara(selectedBatches <= 0 ? "You currently have:" : "After the operation you will have:", 10);
-                tmp.addCommodity(intel.getType().getOutputID(), remaining);
-                for(OperationIntel.Input input : intel.getInputs()) {
-                    have = getCargo(false).getCommodityQuantity(input.getCommodityID());
-                    remaining = have - input.getCountPerBatch(useAbundance) * selectedBatches;
-                    tmp.addCommodity(input.getCommodityID(), remaining);
-                }
-                tooltip.showCargo(tmp, 500, false, 0);
-
-                if(!outputToColony) {
-                    CargoAPI outputCargo = getCargo(true);
-                    int space = 0;
-                    String type = null;
-                    CommoditySpecAPI output = intel.getType().getOutput();
-
-                    if(output.isFuel()) {
-                        space = (int)(outputCargo.getFreeFuelSpace() - fuelPerBatch * selectedBatches);
-                        type = "fuel storage space";
-                    } else if(output.isPersonnel()) {
-                        space = (int)(outputCargo.getFreeCrewSpace() - crewPerBatch * selectedBatches);
-                        type = "personnel quarters";
-                    } else {
-                        space = (int)(outputCargo.getSpaceLeft() - cargoPerBatch * selectedBatches);
-                        type = "cargo storage space";
-                    }
-
-                    if(type != null){
-                        if(space >= 0) tooltip.addPara("Remaining " + type + ": %s", 10, tc, hl, space + "");
-                        else tooltip.addPara("Insufficient " + type, Misc.getNegativeHighlightColor(), 10);
-                    }
-                }
                 Global.getSector().getPersistentData().remove(TOOLTIP_NEEDS_SHOWN_KEY);
             }
         });

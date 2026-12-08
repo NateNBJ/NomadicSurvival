@@ -53,7 +53,7 @@ public class SUN_NS_ConsiderPlanetaryOperations extends BaseCommandPlugin {
                             excuse = op.getType().getSkillReqExcuse() + ".",
                             required = "is required to perform this operation.";
 
-                    options.setEnabled(optionID, false);
+//                    options.setEnabled(optionID, false);
 
                     if(ModPlugin.SIC_IS_ACTIVE) {
                         options.setTooltip(optionID, excuse + "\n\n" + hlStr + " aptitude " + required);
