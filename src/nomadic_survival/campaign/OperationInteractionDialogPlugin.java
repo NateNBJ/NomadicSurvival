@@ -137,10 +137,10 @@ public class OperationInteractionDialogPlugin implements InteractionDialogPlugin
                     text.addTooltip();
                 }
 
-                if (intel.isHazardRelevant() && intel.isRequiredSkillKnown()) {
-                    intel.showHazardCostAdjustment(text.beginTooltip(), IntelInfoPlugin.ListInfoMode.IN_DESC);
-                    text.addTooltip();
-                }
+//                if (intel.isHazardRelevant() && intel.isRequiredSkillKnown()) {
+//                    intel.showHazardCostAdjustment(text.beginTooltip(), IntelInfoPlugin.ListInfoMode.IN_DESC);
+//                    text.addTooltip();
+//                }
 
                 if (intel.getExcessStored() > 0) {
                     text.addPara((type.getOutput().isPersonnel() ? "%s " : "%s units of ") +

@@ -829,7 +829,7 @@ public class OperationIntel extends BaseIntelPlugin {
             if (low > 0 || (high > 0 && isAbundanceRelevant())) {
                 info.addPara(para + ".", 10, hl, Misc.getDGSCredits(low), Misc.getDGSCredits(high));
 
-                showHazardCostAdjustment(info, ListInfoMode.INTEL);
+//                showHazardCostAdjustment(info, ListInfoMode.INTEL);
             }
 
             showRareFindMessageIfNecessary(info);
