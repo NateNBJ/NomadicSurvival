@@ -4,6 +4,7 @@ import com.fs.starfarer.api.campaign.InteractionDialogAPI;
 import com.fs.starfarer.api.campaign.PlanetAPI;
 import com.fs.starfarer.api.campaign.TextPanelAPI;
 import com.fs.starfarer.api.campaign.rules.MemoryAPI;
+import com.fs.starfarer.api.impl.campaign.ids.Commodities;
 import com.fs.starfarer.api.impl.campaign.rulecmd.BaseCommandPlugin;
 import com.fs.starfarer.api.ui.TooltipMakerAPI;
 import com.fs.starfarer.api.util.Misc;
@@ -69,7 +70,9 @@ public class SUN_NS_ShowAvailablePlanetaryOperations extends BaseCommandPlugin {
             TooltipMakerAPI tt = text.beginTooltip();
 
             for (OperationIntel op : operations) {
-                String outputName = op.getType().getOutput().getLowerCaseName();
+                String outputName = op.getType().getOutput().getLowerCaseName().toLowerCase(); // getLowerCaseName doesn't always do its job the way I'd expect
+
+                if(op.getType().getOutputID().equals(Commodities.PARTS)) outputName = "Domain-grade parts"; // "Domain" is a proper noun
 
                 if(op.getType().isRefitOp()) {
                     CampaignScript.setShouldActivateFreeRefitState(true);
