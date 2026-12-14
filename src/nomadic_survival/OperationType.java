@@ -16,6 +16,9 @@ public class OperationType {
         float baseCountPerBatch;
 
         public boolean isValid() { return getCommodity() != null; }
+        public boolean isPersonnel() {
+            return getCommodity().isPersonnel();
+        }
         public String getCommodityID() {
             return commodityID;
         }
@@ -426,17 +429,62 @@ public class OperationType {
     }
     
     private void calculateBaseInputCountsPerBatch() {
-        float inputScale = 0;
+        if(isRiskyForPersonnel()) {
+            float outputVal = getOutputValuePerBatch();
+            float personnelVal = 0;
+            float materialVal = 0;
 
-        for (Input input : getInputs()) {
-            float basePrice = input.isValid() ? input.getCommodity().getBasePrice() : 1;
-            inputScale += input.getBaseCount() * basePrice;
-        }
+            for(Input input : getInputs()) {
+                input.baseCountPerBatch = input.baseCount;
 
-        inputScale = getOutputValuePerBatch() / inputScale;
+                if(input.isPersonnel()) {
+                    personnelVal += input.baseCountPerBatch * input.getCommodity().getBasePrice();
+                } else materialVal += input.baseCountPerBatch * input.getCommodity().getBasePrice();
+            }
 
-        for (Input input : getInputs()) {
-            input.baseCountPerBatch = input.baseCount * inputScale;
+            // Value of output should not be more than material input value to ensure non-negative casualty rates
+            int iterations = 0;
+            while(outputVal < materialVal) {
+                if(++iterations > 100) throw new RuntimeException("Failed to sufficiently reduce material value of op inputs: "
+                        + id + "(" + outputVal + " < " + materialVal + ")");
+
+                for(Input input : getInputs()) {
+                    if(!input.isPersonnel() && input.baseCountPerBatch > 0) {
+                        input.baseCountPerBatch -= 1;
+                        materialVal -= input.getCommodity().getBasePrice();
+
+                        if(outputVal < materialVal) break;
+                    }
+                }
+            }
+
+            // Value of personnel sent should be high enough for 50% casualties to cost more than the output value
+            iterations = 0;
+            while(personnelVal * 2f + materialVal < outputVal) {
+                if(++iterations > 100) throw new RuntimeException("Failed to sufficiently increase value of op inputs: "
+                        + id + "(" + personnelVal + " * 2 + " + materialVal + " < " + outputVal + ")");
+
+                for(Input input : getInputs()) {
+                    if(input.isPersonnel()) {
+                        input.baseCountPerBatch *= 2;
+                    }
+                }
+
+                personnelVal *= 2f;
+            }
+        } else {
+            float inputScale = 0;
+
+            for(Input input : getInputs()) {
+                float basePrice = input.isValid() ? input.getCommodity().getBasePrice() : 1;
+                inputScale += input.getBaseCount() * basePrice;
+            }
+
+            inputScale = getOutputValuePerBatch() / inputScale;
+
+            for(Input input : getInputs()) {
+                input.baseCountPerBatch = input.baseCount * inputScale;
+            }
         }
     }
 

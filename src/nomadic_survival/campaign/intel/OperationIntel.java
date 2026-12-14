@@ -51,6 +51,8 @@ public class OperationIntel extends BaseIntelPlugin {
         }
     }
     public static final String TAG = "Planet Ops";
+    public static final float CASUALTY_VARIANCE = 0.3f;
+    public static final int BATCH_LIMIT = 50; // Triple digits can cause display issues, and 99 results in some values being impossible to select
 
     static final String
             INSTANCE_REGISTRY_KEY = "sun_ns_operationIntelRegistry",
@@ -154,46 +156,6 @@ public class OperationIntel extends BaseIntelPlugin {
             successesThisBatch += success ? 1 : 0;
             rareDropResults[i] = success;
         }
-    }
-    float getLuckForOp(int opNumber) {
-        if(luckResults == null) {
-            int seed = (planet.getId() + typeID).hashCode();
-            Random rng = new Random(seed);
-            OperationType type = getType();
-            float average = 0.5f;
-            float deviationThreshold = 1f;
-
-            luckResults = new float[100 + rng.nextInt(100)];
-
-            for (int i = 0; i < luckResults.length; ++i) {
-                float result = rng.nextFloat();
-                float diff = average - 0.5f;
-
-                // Ensure the actual average is close to the expected average
-                if(i > 5 && Math.abs(diff) > deviationThreshold) {
-                    if(diff < 0f && result < 0.5f) result += 0.5f;
-                    else if(diff > 0 && result > 0.5f) result -= 0.5f;
-                }
-
-                deviationThreshold = 0.01f + 0.12f * (1f - i / (float)luckResults.length);
-                average += (result - average) / (i + 1f);
-                luckResults[i] = result;
-
-                // TODO remove this stuff
-//                StringBuilder sb = new StringBuilder();
-//
-//                for(float n = 0.05f; n < result; n += 0.1f) {
-//                    sb.append("|");
-//                }
-//
-//                Console.showMessage(sb);
-//                Console.showMessage((int)(average * 100) + "");
-            }
-
-//            Console.showMessage("Average: " + average);
-        }
-
-        return luckResults[opNumber % luckResults.length];
     }
 
     public void register() {
@@ -314,16 +276,62 @@ public class OperationIntel extends BaseIntelPlugin {
 
         return Math.max(0, retVal);
     }
-    public int getInputValuePerBatch(boolean withAbundance) {
+    public int getInputValuePerBatch(int batches, boolean withAbundance) {
         double retVal = 0;
 
         for (Input input : getInputs()) {
-            retVal += input.getCountPerBatch(withAbundance) * (double)input.getCommodity().getBasePrice();
+            double val = input.getCountPerBatch(withAbundance) * (double)input.getCommodity().getBasePrice();
+
+            if(getType().isRiskyForPersonnel() && input.getCommodity().isPersonnel()) {
+                val *= getCasualtyChance(batches, withAbundance);
+            }
+
+            retVal += val;
         }
 
         return (int)retVal;
     }
-    public float getProfitability(boolean withAbundance) {
+    public float getLuckForOp(int opNumber) {
+        if(luckResults == null) {
+            int seed = (planet.getId() + typeID).hashCode();
+            Random rng = new Random(seed);
+            OperationType type = getType();
+            float average = 0.5f;
+            float deviationThreshold = 1f;
+
+            luckResults = new float[100 + rng.nextInt(100)];
+
+            for (int i = 0; i < luckResults.length; ++i) {
+                float result = rng.nextFloat();
+                float diff = average - 0.5f;
+
+                // Ensure the actual average is close to the expected average
+                if(i > 5 && Math.abs(diff) > deviationThreshold) {
+                    if(diff < 0f && result < 0.5f) result += 0.5f;
+                    else if(diff > 0 && result > 0.5f) result -= 0.5f;
+                }
+
+                deviationThreshold = 0.01f + 0.12f * (1f - i / (float)luckResults.length);
+                average += (result - average) / (i + 1f);
+                luckResults[i] = result;
+
+                // TODO remove this stuff
+//                StringBuilder sb = new StringBuilder();
+//
+//                for(float n = 0.05f; n < result; n += 0.1f) {
+//                    sb.append("|");
+//                }
+//
+//                Console.showMessage(sb);
+//                Console.showMessage((int)(average * 100) + "");
+            }
+
+//            Console.showMessage("Average: " + average);
+        }
+
+        return luckResults[opNumber % luckResults.length];
+    }
+    public float getProfitability(int withBatches, boolean withAbundance) {
         if(getType().isRefitOp()) {
             return 1;
         } else if(getType().isRecycleOp()) {
@@ -331,13 +339,41 @@ public class OperationIntel extends BaseIntelPlugin {
 
             return divisor <= 0 ? Float.POSITIVE_INFINITY : 1f / divisor - 1;
         } else {
-            int inVal = getInputValuePerBatch(withAbundance && !isNonRenewableAbundanceDepleted());
+            int inVal = getInputValuePerBatch(withBatches, withAbundance && !isNonRenewableAbundanceDepleted());
 
             return inVal <= 0 ? Float.POSITIVE_INFINITY : getType().getOutputValuePerBatch() / (float) inVal - 1;
         }
     }
-    public String getProfitabilityString(boolean withAbundance) {
-        int profit = (int)(getProfitability(withAbundance) * 100f);
+    public float getCasualtyChance(int batches, boolean withAbundance) {
+        if(!getType().isRiskyForPersonnel()) return 1f;
+
+        float inVal = 0, pplVal = 0;
+        double bl = BATCH_LIMIT;
+        float abundanceMult = withAbundance && getType().isAbundancePotentiallyRelevant() ? getType().getAbundanceCostMult() : 1f;
+        float diffMult = (float) (Math.pow((bl - batches + 1.0) / bl, 8.0)) * abundanceMult;
+        float goalCostNoHazard = getType().getOutputValuePerBatch() * abundanceMult;
+        float goalCostFullHazard = (float)(getType().getOutputValuePerBatch() * getCostMultiplier(withAbundance));
+        float goalCost = Math.min(goalCostNoHazard, goalCostFullHazard)
+                + Math.abs(goalCostFullHazard - goalCostNoHazard) * diffMult;
+
+        for(Input in : getInputs()) {
+            float val = in.getCommodity().getBasePrice() * in.getCountPerBatch(withAbundance);
+            if(in.getCommodity().isPersonnel()) pplVal += val;
+            else inVal += val;
+        }
+
+        return goalCost < inVal ? 0 : (goalCost - inVal) / pplVal;
+    }
+    public String getSurvivalRateString(int batches, boolean withAbundance) {
+        float rate = 1f - getCasualtyChance(batches, withAbundance);
+
+        return (int)(rate * 1000f) / 10f + "%";
+    }
+    public boolean isBatchCountRelevantToRisk() {
+        return getCasualtyChance(1, false) != getCasualtyChance(BATCH_LIMIT, false);
+    }
+    public String getProfitabilityString(int withBatches, boolean withAbundance) {
+        int profit = (int)(getProfitability(withBatches, withAbundance) * 100f);
         return profit == Integer.MAX_VALUE ? "High" : (profit > 0 ? "+" : "") + profit + "%";
     }
     public int getCurrentAbundance() {
@@ -492,34 +528,44 @@ public class OperationIntel extends BaseIntelPlugin {
     }
     public List<Input> getInputs() {
         List<Input> retVal = new ArrayList<>(getType().getInputs().size());
-        double multNormal = getCostMultiplier(false);
-        double multAbundant = getCostMultiplier(true);
-        int valNormal = 0, valGoalNormal = (int)(multNormal * getType().getOutputValuePerBatch());
-        int valAbundant = 0, valGoalAbundant = (int)(multAbundant * getType().getOutputValuePerBatch());
-        int valDiff;
-        Input cheapestInput = null;
 
-        for(OperationType.Input baseInput : getType().getInputs()) {
-            int countNormal = (int)Math.max(0, Math.round(multNormal * baseInput.getBaseCountPerBatch()));
-            int countAbundant = (int)Math.max(0, Math.round(multAbundant * baseInput.getBaseCountPerBatch()));
-            Input input = new Input(baseInput.getCommodityID(), countNormal, countAbundant);
+        if(getType().isRiskyForPersonnel()) {
+            for(OperationType.Input baseInput : getType().getInputs()) {
+                int countNormal = Math.max(0, Math.round(baseInput.getBaseCountPerBatch()));
+                int countAbundant = Math.max(0, Math.round(baseInput.getBaseCountPerBatch() * getType().getAbundanceCostMult()));
 
-            retVal.add(input);
-            valNormal += countNormal * baseInput.getCommodity().getBasePrice();
-            valAbundant += countAbundant * baseInput.getCommodity().getBasePrice();
-
-            if(cheapestInput == null || input.getCommodity().getBasePrice() < cheapestInput.getCommodity().getBasePrice()) {
-                cheapestInput = input;
+                retVal.add(new Input(baseInput.getCommodityID(), countNormal, countAbundant));
             }
+        } else {
+            double multNormal = getCostMultiplier(false);
+            double multAbundant = getCostMultiplier(true);
+            int valNormal = 0, valGoalNormal = (int) (multNormal * getType().getOutputValuePerBatch());
+            int valAbundant = 0, valGoalAbundant = (int) (multAbundant * getType().getOutputValuePerBatch());
+            int valDiff;
+            Input cheapestInput = null;
+
+            for(OperationType.Input baseInput : getType().getInputs()) {
+                int countNormal = (int) Math.max(0, Math.round(multNormal * baseInput.getBaseCountPerBatch()));
+                int countAbundant = (int) Math.max(0, Math.round(multAbundant * baseInput.getBaseCountPerBatch()));
+                Input input = new Input(baseInput.getCommodityID(), countNormal, countAbundant);
+
+                retVal.add(input);
+                valNormal += countNormal * baseInput.getCommodity().getBasePrice();
+                valAbundant += countAbundant * baseInput.getCommodity().getBasePrice();
+
+                if(cheapestInput == null || input.getCommodity().getBasePrice() < cheapestInput.getCommodity().getBasePrice()) {
+                    cheapestInput = input;
+                }
+            }
+
+            valDiff = Math.max(0, valGoalNormal - valNormal);
+            cheapestInput.countPerNormalBatch += Math.ceil(valDiff / cheapestInput.getCommodity().getBasePrice());
+            cheapestInput.countPerNormalBatch = Math.max(0, cheapestInput.countPerNormalBatch);
+
+            valDiff = Math.max(0, valGoalAbundant - valAbundant);
+            cheapestInput.countPerAbundantBatch += Math.ceil(valDiff / cheapestInput.getCommodity().getBasePrice());
+            cheapestInput.countPerAbundantBatch = Math.max(0, cheapestInput.countPerAbundantBatch);
         }
-
-        valDiff = Math.max(0, valGoalNormal - valNormal);
-        cheapestInput.countPerNormalBatch += Math.ceil(valDiff / cheapestInput.getCommodity().getBasePrice());
-        cheapestInput.countPerNormalBatch = Math.max(0, cheapestInput.countPerNormalBatch);
-
-        valDiff = Math.max(0, valGoalAbundant - valAbundant);
-        cheapestInput.countPerAbundantBatch += Math.ceil(valDiff / cheapestInput.getCommodity().getBasePrice());
-        cheapestInput.countPerAbundantBatch = Math.max(0, cheapestInput.countPerAbundantBatch);
 
         return retVal;
     }
@@ -760,7 +806,7 @@ public class OperationIntel extends BaseIntelPlugin {
                     "hull modifications that would normally require a spaceport.", 10);
         } else if(getType().isRecycleOp()) {
             info.addPara(Misc.ucFirst(outputName) + " may be reclaimed worth up to %s of the recycled resources.", 10,
-                    hl, (int)(getProfitability(true) * 100 + 100) + "%");
+                    hl, (int)(getProfitability(1, true) * 100 + 100) + "%");
             info.addPara("Resources that may be recycled:", 10);
             info.setBulletedListMode("    - ");
             info.setTextWidthOverride(LIST_ITEM_TEXT_WIDTH);
@@ -788,7 +834,8 @@ public class OperationIntel extends BaseIntelPlugin {
                     getType().getOutputCountPerBatch() + "", Misc.getDGSCredits(getType().getOutputValuePerBatch()));
 
             for (Input input : getInputs()) {
-                String para = "Lose %s ";
+                boolean personnelRisc = getType().isRiskyForPersonnel() && input.getCommodity().isPersonnel();
+                String para = personnelRisc ? "Send %s " : "Lose %s ";
                 int low = input.getCountPerBatch(true);
                 int high = input.getCountPerBatch(false);
 
@@ -798,32 +845,56 @@ public class OperationIntel extends BaseIntelPlugin {
 
                 if (low > 0 || (high > 0 && isAbundanceRelevant())) {
                     String haveHl = "(" + (int) cargo.getCommodityQuantity(input.getCommodityID()) + ")";
+                    Color hlColor = personnelRisc ? Misc.getHighlightColor() : hlNeg;
 
                     para += input.getCommodity().getLowerCaseName() + " %s";
 
                     if (getType().isAbundanceRequired() || !isAbundanceRelevant()) {
-                        info.addPara(para, 0, new Color[]{hlNeg, hlGray}, low + "", haveHl);
+                        info.addPara(para, 0, new Color[]{ hlColor, hlGray}, low + "", haveHl);
                     } else {
-                        info.addPara(para, 0, new Color[]{hlNeg, hlNeg, hlGray}, low + "", high + "", haveHl);
+                        info.addPara(para, 0, new Color[] { hlColor, hlColor, hlGray }, low + "", high + "", haveHl);
                     }
                 }
             }
 
             info.setBulletedListMode(null);
             info.setTextWidthOverride(0);
+
+            if(getType().isRiskyForPersonnel()) {
+                String minSurvival = getSurvivalRateString(1, false);
+                String maxSurvival = getSurvivalRateString(BATCH_LIMIT, true);
+
+                info.addPara("Expected survival rate: %s" + (minSurvival.equals(maxSurvival) ? "" : " to %s"),
+                        10, hl, minSurvival, maxSurvival);
+            }
+
             String para = "The total value of losses are expected to be %s";
-            int low = getInputValuePerBatch(true);
+            int low = getInputValuePerBatch(BATCH_LIMIT, true);
             int high = 0;
 
-            if (getType().isAbundanceRequired()) {
-                para += " per " + getType().getBatchName();
-            } else if (isAbundanceRelevant()) {
-                high = getInputValuePerBatch(false);
-                para += " or %s per " + getType().getBatchName() + ", depending on whether or not the " + outputName
-                        + " can be acquired at reduced " + (getType().isRisky() ? "risk" : "cost");
+            if(getType().isRiskyForPersonnel() && isBatchCountRelevantToRisk()) {
+                para += " to %s per " + getType().getBatchName() + ", depending on how many are sent";
+
+                if(getType().isAbundanceRequired()) {
+                    high = getInputValuePerBatch(1, true);
+                } else if(isAbundanceRelevant()) {
+                    high = getInputValuePerBatch(1, false);
+                    para += " and whether the " + outputName + " can be acquired at reduced risk";
+                } else {
+                    low = getInputValuePerBatch(BATCH_LIMIT, false);
+                    high = getInputValuePerBatch(1, false);
+                }
             } else {
-                low = getInputValuePerBatch(false);
-                para += " per " + getType().getBatchName();
+                if(getType().isAbundanceRequired()) {
+                    para += " per " + getType().getBatchName();
+                } else if(isAbundanceRelevant()) {
+                    high = getInputValuePerBatch(1, false);
+                    para += " or %s per " + getType().getBatchName() + ", depending on whether the " + outputName
+                            + " can be acquired at reduced " + (getType().isRisky() ? "risk" : "cost");
+                } else {
+                    low = getInputValuePerBatch(1, false);
+                    para += " per " + getType().getBatchName();
+                }
             }
 
             if (low > 0 || (high > 0 && isAbundanceRelevant())) {
@@ -913,7 +984,7 @@ public class OperationIntel extends BaseIntelPlugin {
             }
 
             if(!getType().isRefitOp()) {
-                int profit = (int)(getProfitability(true) * 100f);
+                int profit = (int)(getProfitability(1, true) * 100f);
                 String profitStr = profit == Integer.MAX_VALUE ? "High" : (profit > 0 ? "+" : "") + profit + "%";
 
                 if (profit == 0) clr = Misc.getGrayColor();
@@ -1027,7 +1098,7 @@ public class OperationIntel extends BaseIntelPlugin {
                 retVal = Util.alphabetizeNumber(getLYFromRoute());
             } break;
             case BestValue: {
-                float profit = isPlanetSurveyed() ? getProfitability(true) : 0;
+                float profit = isPlanetSurveyed() ? getProfitability(1, true) : 0;
 
                 retVal = profit == Float.POSITIVE_INFINITY ? "  " : Util.alphabetizeNumber(100 - profit);
             } break;
