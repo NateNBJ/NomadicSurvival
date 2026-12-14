@@ -273,8 +273,7 @@ public class OperationInteractionDialogPlugin implements InteractionDialogPlugin
                 if(nopeReason == null) {
                     options.addOption("Decide not to " + type.getShortName().toLowerCase() + " at this time", OptionId.BACK, null);
                 } else {
-                    // TODO - intel.isSkillRequired() &&
-                    if(type.isSkillBypassAvailable()) {
+                    if(intel.isSkillRequired() && type.isSkillBypassAvailable()) {
                         options.addOption("Consider " + type.getSkillBypassExplanation(), OptionId.SKILL_BYPASS, null);
                     }
 
