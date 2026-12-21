@@ -87,7 +87,7 @@ public class OperationInteractionDialogPlugin implements InteractionDialogPlugin
         playerFleet = Global.getSector().getPlayerFleet();
         type = intel.getType();
         useAbundance = type.isAbundanceRequired() || intel.isAbundanceAvailable();
-        outputName = type.getOutput().getLowerCaseName();
+        outputName = type.getOutputName();
 
         dialog.setOptionOnEscape("Leave", OptionId.LEAVE);
         optionSelected(null, OptionId.INIT);
@@ -145,7 +145,7 @@ public class OperationInteractionDialogPlugin implements InteractionDialogPlugin
 
                 if (intel.getExcessStored() > 0) {
                     text.addPara((type.getOutput().isPersonnel() ? "%s " : "%s units of ") +
-                                    type.getOutput().getLowerCaseName() + " were left here after the last operation.",
+                                    type.getOutputName() + " were left here after the last operation.",
                             Misc.getHighlightColor(), "" + intel.getExcessStored());
                 }
 
@@ -210,7 +210,7 @@ public class OperationInteractionDialogPlugin implements InteractionDialogPlugin
                 }
 
                 if(intel.getExcessStored() > 0) {
-                    options.addOption("Retrieve " + type.getOutput().getLowerCaseName(), OptionId.RETRIEVE);
+                    options.addOption("Retrieve " + type.getOutputName(), OptionId.RETRIEVE);
                 } else {
                     options.addOption("Begin the operation", OptionId.CONFIRM);
                 }
@@ -443,7 +443,7 @@ public class OperationInteractionDialogPlugin implements InteractionDialogPlugin
                 intel.incurRepHitIfTrespass(text);
 
                 if(intel.getExcessStored() > 0) {
-                    options.addOption("Retrieve the excess " + type.getOutput().getLowerCaseName() + " and leave",
+                    options.addOption("Retrieve the excess " + type.getOutputName() + " and leave",
                             OptionId.RETRIEVE_AND_LEAVE);
                 }
 

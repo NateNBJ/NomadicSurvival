@@ -603,7 +603,7 @@ public class OperationIntel extends BaseIntelPlugin {
             String para;
 
             if(isCompletelyDepleted()) {
-                para = "It is no longer possible to acquire " + getType().getOutput().getLowerCaseName() + " here"
+                para = "It is no longer possible to acquire " + getType().getOutputName() + " here"
                         + (getExcessStored() > 0 ? ", other than what was previously left behind." : ".");
             } else {
                 para = getType().getIntroProse();
@@ -753,7 +753,7 @@ public class OperationIntel extends BaseIntelPlugin {
                 para = "Currently, " + para.toLowerCase();
             }
 
-            para += getType().getOutput().getLowerCaseName() + " can be acquired here";
+            para += getType().getOutputName() + " can be acquired here";
 
             if(!getType().isAbundanceRequired()) {
                 para += !isAbundanceAvailable() ? " at reduced%s " : " at roughly %s ";
@@ -799,7 +799,7 @@ public class OperationIntel extends BaseIntelPlugin {
         Color hlNeg = Misc.getNegativeHighlightColor();
         Color hl = Misc.getHighlightColor();
         Color hlGray = Misc.getGrayColor();
-        String outputName = getType().getOutput().getLowerCaseName();
+        String outputName = getType().getOutputName();
 
         if(getType().isRefitOp()) {
             info.addPara("An abandoned shipyard on this planet allows you to freely refit your ships and install " +
@@ -1014,7 +1014,7 @@ public class OperationIntel extends BaseIntelPlugin {
 
             desc += getType().getPlaceDesc().toLowerCase() + ".";
 
-            info.addPara(desc, 10, Misc.getTextColor(), Misc.getHighlightColor(), getType().getOutput().getLowerCaseName());
+            info.addPara(desc, 10, Misc.getTextColor(), Misc.getHighlightColor(), getType().getOutputName());
 
             showAbundanceInfoIfRelevant(info, ListInfoMode.INTEL);
 
@@ -1024,7 +1024,7 @@ public class OperationIntel extends BaseIntelPlugin {
             }
 
             if(getExcessStored() > 0) {
-                info.addPara("%s " + getType().getOutput().getLowerCaseName() + " were left here after the last operation.",
+                info.addPara("%s " + getType().getOutputName() + " were left here after the last operation.",
                         10, Misc.getHighlightColor(), "" + getExcessStored());
             }
         } else {
@@ -1034,7 +1034,7 @@ public class OperationIntel extends BaseIntelPlugin {
                     "team found " + getType().getPlaceDesc().toLowerCase() + ".";
 
             info.addPara(desc, 10, Misc.getTextColor(), Misc.getHighlightColor(), worldDesc,
-                    getType().getOutput().getLowerCaseName());
+                    getType().getOutputName());
 
             info.showFullSurveyReqs(planet, true, 10);
         }

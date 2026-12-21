@@ -137,7 +137,7 @@ public class SurveyorIntelBarEvent extends BaseBarEventWithPerson {
                         Misc.getAOrAnFor(worldDesc) + " " + worldDesc + " where " + getHisOrHer() + " survey team found " +
                         intel.getType().getPlaceDesc().toLowerCase() + ". You notice that " + getHeOrShe() +
                         " is careful to leave out details concerning the planet's location and suitability for " +
-                        "colonization.", h, intel.getType().getOutput().getLowerCaseName());
+                        "colonization.", h, intel.getType().getOutputName());
 
                 if(intel != null) options.addOption("Ask where the planet can be found", OptionId.ASK);
                 else text.addPara("After a while you realize that the planet is one you already know about.");

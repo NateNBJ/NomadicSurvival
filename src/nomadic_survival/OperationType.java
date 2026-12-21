@@ -4,6 +4,7 @@ import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.campaign.PlanetAPI;
 import com.fs.starfarer.api.campaign.econ.CommoditySpecAPI;
 import com.fs.starfarer.api.campaign.econ.MarketConditionAPI;
+import com.fs.starfarer.api.impl.campaign.ids.Commodities;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -140,6 +141,13 @@ public class OperationType {
     public String getRareOutputId() { return rareOutputId; }
     public String getSkillBypassExplanation() {
         return skillBypassExplanation;
+    }
+    public String getOutputName() {
+        String retVal = getOutput().getLowerCaseName().toLowerCase(); // getLowerCaseName doesn't always do its job the way I'd expect
+
+        if(getOutputID().equals(Commodities.PARTS)) retVal = "Domain-grade parts"; // "Domain" is a proper noun
+
+        return retVal;
     }
     public float getRareOutputChance() { return rareOutputChance; }
     public float getBaseOccurrenceWeight() {
