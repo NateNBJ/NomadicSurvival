@@ -51,8 +51,9 @@ public class OperationIntel extends BaseIntelPlugin {
         }
     }
     public static final String TAG = "Planet Ops";
-    public static final float CASUALTY_VARIANCE = 0.3f;
+    public static final float CASUALTY_VARIANCE = 0.5f;
     public static final int BATCH_LIMIT = 50; // Triple digits can cause display issues, and 99 results in some values being impossible to select
+    public static final int[] TEAM_SIZES = { 5, 10, 15, 20, 25, 30, 40, 50, 60, 75, 100, 150, 200, 250, 300 };
 
     static final String
             INSTANCE_REGISTRY_KEY = "sun_ns_operationIntelRegistry",
@@ -350,7 +351,7 @@ public class OperationIntel extends BaseIntelPlugin {
         float inVal = 0, pplVal = 0;
         double bl = BATCH_LIMIT;
         float abundanceMult = withAbundance && getType().isAbundancePotentiallyRelevant() ? getType().getAbundanceCostMult() : 1f;
-        float diffMult = (float) (Math.pow((bl - batches + 1.0) / bl, 8.0)) * abundanceMult;
+        float diffMult = (float) (Math.pow((bl - batches + 1.0) / bl, 5.0)) * abundanceMult;
         float goalCostNoHazard = getType().getOutputValuePerBatch() * abundanceMult;
         float goalCostFullHazard = (float)(getType().getOutputValuePerBatch() * getCostMultiplier(withAbundance));
         float goalCost = Math.min(goalCostNoHazard, goalCostFullHazard)
@@ -528,20 +529,62 @@ public class OperationIntel extends BaseIntelPlugin {
     }
     public List<Input> getInputs() {
         List<Input> retVal = new ArrayList<>(getType().getInputs().size());
+        double multNormal = getCostMultiplier(false);
+        double multAbundant = getCostMultiplier(true);
+        int valNormal = 0, valGoalNormal = (int) (multNormal * getType().getOutputValuePerBatch());
+        int valAbundant = 0, valGoalAbundant = (int) (multAbundant * getType().getOutputValuePerBatch());
+        int valDiff;
 
         if(getType().isRiskyForPersonnel()) {
+            float personnelVal = 0;
+
             for(OperationType.Input baseInput : getType().getInputs()) {
                 int countNormal = Math.max(0, Math.round(baseInput.getBaseCountPerBatch()));
                 int countAbundant = Math.max(0, Math.round(baseInput.getBaseCountPerBatch() * getType().getAbundanceCostMult()));
 
                 retVal.add(new Input(baseInput.getCommodityID(), countNormal, countAbundant));
+
+                if(baseInput.isPersonnel()) {
+                    personnelVal += baseInput.getCommodity().getBasePrice();
+                } else {
+                    valNormal += (int)(countNormal * baseInput.getCommodity().getBasePrice());
+                    valAbundant += (int)(countAbundant * baseInput.getCommodity().getBasePrice());
+                }
             }
+
+            // Value of personnel sent should be high enough for 50% casualties to cost more than the output value
+            int iterations = 0;
+            int personnelCountAbundant = 5;
+            int personnelCountNormal = 5;
+
+            while(personnelVal * personnelCountAbundant + valAbundant < valGoalAbundant * 2f) {
+                if(++iterations > 100) throw new RuntimeException("Failed to sufficiently increase value of op inputs: "
+                        + getType().getId() + "(" + personnelVal + " * " + personnelCountAbundant + " * 2 + "
+                        + valAbundant + " < " + valGoalAbundant + ")");
+
+                if(iterations < TEAM_SIZES.length) personnelCountAbundant = TEAM_SIZES[iterations];
+                else personnelCountAbundant += 100;
+            }
+
+            personnelCountNormal = personnelCountAbundant;
+
+            while(personnelVal * personnelCountNormal + valNormal < valGoalNormal * 2f) {
+                if(++iterations > 100) throw new RuntimeException("Failed to sufficiently increase value of op inputs: "
+                        + getType().getId() + "(" + personnelVal + " * " + personnelCountNormal + " * 2 + "
+                        + valNormal + " < " + valGoalNormal + ")");
+
+                if(iterations < TEAM_SIZES.length) personnelCountNormal = TEAM_SIZES[iterations];
+                else personnelCountNormal += 100;
+            }
+
+            for(Input input : retVal) {
+                if(input.getCommodity().isPersonnel()) {
+                    input.countPerAbundantBatch = personnelCountAbundant;
+                    input.countPerNormalBatch = personnelCountNormal;
+                }
+            }
+
         } else {
-            double multNormal = getCostMultiplier(false);
-            double multAbundant = getCostMultiplier(true);
-            int valNormal = 0, valGoalNormal = (int) (multNormal * getType().getOutputValuePerBatch());
-            int valAbundant = 0, valGoalAbundant = (int) (multAbundant * getType().getOutputValuePerBatch());
-            int valDiff;
             Input cheapestInput = null;
 
             for(OperationType.Input baseInput : getType().getInputs()) {
@@ -550,8 +593,8 @@ public class OperationIntel extends BaseIntelPlugin {
                 Input input = new Input(baseInput.getCommodityID(), countNormal, countAbundant);
 
                 retVal.add(input);
-                valNormal += countNormal * baseInput.getCommodity().getBasePrice();
-                valAbundant += countAbundant * baseInput.getCommodity().getBasePrice();
+                valNormal += (int)(countNormal * baseInput.getCommodity().getBasePrice());
+                valAbundant += (int)(countAbundant * baseInput.getCommodity().getBasePrice());
 
                 if(cheapestInput == null || input.getCommodity().getBasePrice() < cheapestInput.getCommodity().getBasePrice()) {
                     cheapestInput = input;
@@ -559,11 +602,11 @@ public class OperationIntel extends BaseIntelPlugin {
             }
 
             valDiff = Math.max(0, valGoalNormal - valNormal);
-            cheapestInput.countPerNormalBatch += Math.ceil(valDiff / cheapestInput.getCommodity().getBasePrice());
+            cheapestInput.countPerNormalBatch += (int)Math.ceil(valDiff / cheapestInput.getCommodity().getBasePrice());
             cheapestInput.countPerNormalBatch = Math.max(0, cheapestInput.countPerNormalBatch);
 
             valDiff = Math.max(0, valGoalAbundant - valAbundant);
-            cheapestInput.countPerAbundantBatch += Math.ceil(valDiff / cheapestInput.getCommodity().getBasePrice());
+            cheapestInput.countPerAbundantBatch += (int)Math.ceil(valDiff / cheapestInput.getCommodity().getBasePrice());
             cheapestInput.countPerAbundantBatch = Math.max(0, cheapestInput.countPerAbundantBatch);
         }
 

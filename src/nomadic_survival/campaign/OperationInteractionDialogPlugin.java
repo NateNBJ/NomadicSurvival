@@ -427,6 +427,8 @@ public class OperationInteractionDialogPlugin implements InteractionDialogPlugin
 
                                 if(losses - lostThisBatch > luck) ++lostThisBatch;
 
+                                lostThisBatch = Math.max(0, Math.min(input.getCountPerBatch(useAbundance), lostThisBatch));
+
                                 lost += lostThisBatch;
                             }
 
@@ -542,7 +544,7 @@ public class OperationInteractionDialogPlugin implements InteractionDialogPlugin
                     }
                     tooltip.showCargo(tmp, 500, false, 0);
 
-                    if(casualties > 0) tooltip.addPara("Expected casualties: %s", 10, hl, (int)casualties + "");
+                    if(casualties > 0) tooltip.addPara("Expected casualties: %s", 10, hl, (int)Math.ceil(casualties) + "");
 
                     if(!outputToColony) {
                         CargoAPI outputCargo = getCargo(true);

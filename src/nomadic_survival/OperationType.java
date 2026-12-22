@@ -439,15 +439,12 @@ public class OperationType {
     private void calculateBaseInputCountsPerBatch() {
         if(isRiskyForPersonnel()) {
             float outputVal = getOutputValuePerBatch();
-            float personnelVal = 0;
             float materialVal = 0;
 
             for(Input input : getInputs()) {
                 input.baseCountPerBatch = input.baseCount;
 
-                if(input.isPersonnel()) {
-                    personnelVal += input.baseCountPerBatch * input.getCommodity().getBasePrice();
-                } else materialVal += input.baseCountPerBatch * input.getCommodity().getBasePrice();
+                if(!input.isPersonnel()) materialVal += input.baseCountPerBatch * input.getCommodity().getBasePrice();
             }
 
             // Value of output should not be more than material input value to ensure non-negative casualty rates
@@ -464,21 +461,6 @@ public class OperationType {
                         if(outputVal < materialVal) break;
                     }
                 }
-            }
-
-            // Value of personnel sent should be high enough for 50% casualties to cost more than the output value
-            iterations = 0;
-            while(personnelVal * 2f + materialVal < outputVal) {
-                if(++iterations > 100) throw new RuntimeException("Failed to sufficiently increase value of op inputs: "
-                        + id + "(" + personnelVal + " * 2 + " + materialVal + " < " + outputVal + ")");
-
-                for(Input input : getInputs()) {
-                    if(input.isPersonnel()) {
-                        input.baseCountPerBatch *= 2;
-                    }
-                }
-
-                personnelVal *= 2f;
             }
         } else {
             float inputScale = 0;
