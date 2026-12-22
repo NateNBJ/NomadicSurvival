@@ -653,7 +653,7 @@ public class OperationInteractionDialogPlugin implements InteractionDialogPlugin
             double perBatch = input.getCountPerBatch(useAbundance);
             boolean noChanceOfPersonnelLoss = type.isRiskyForPersonnel()
                     && input.getCommodity().isPersonnel()
-                    && intel.getCasualtyChance(1, useAbundance) <= 0f; // TODO find a more generous way to not cap based on personnel if survival rate is 100%?
+                    && intel.getCasualtyChance(1, useAbundance) <= 0f;
             int limit = perBatch > 0 && !noChanceOfPersonnelLoss
                     ? (int)Math.floor(getAvailableCommodityAmount(inputCargo, input.getCommodityID()) / perBatch)
                     : Integer.MAX_VALUE;
@@ -669,7 +669,7 @@ public class OperationInteractionDialogPlugin implements InteractionDialogPlugin
             maxBatchesAvailableInAbundance = intel.getCurrentAbundanceBatches();
         }
 
-        if(!outputToColony) {
+        if(!outputToColony && !(type.isRiskyForPersonnel() && intel.getCasualtyChance(1, useAbundance) > 0f)) { // Player may want to go over capacity just to reduce personnel losses
             CargoAPI outputCargo = getCargo(true);
 
             if (checkCapacityLimit(cargoPerBatch, outputCargo.getSpaceLeft())) maxCapacityReduction = 1;
