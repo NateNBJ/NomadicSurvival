@@ -280,6 +280,11 @@ public class OperationIntel extends BaseIntelPlugin {
     public int getInputValuePerBatch(int batches, boolean withAbundance) {
         double retVal = 0;
 
+        if(getType().isAbundanceRequired()) withAbundance = true;
+
+        // Prevent displaying values that are better than what can currently be achieved
+        if(withAbundance) batches = Math.min(batches, getCurrentAbundanceBatches());
+
         for (Input input : getInputs()) {
             double val = input.getCountPerBatch(withAbundance) * (double)input.getCommodity().getBasePrice();
 
@@ -903,13 +908,13 @@ public class OperationIntel extends BaseIntelPlugin {
             info.setBulletedListMode(null);
             info.setTextWidthOverride(0);
 
-            if(getType().isRiskyForPersonnel()) {
-                String minSurvival = getSurvivalRateString(1, false);
-                String maxSurvival = getSurvivalRateString(BATCH_LIMIT, true);
-
-                info.addPara("Expected survival rate: %s" + (minSurvival.equals(maxSurvival) ? "" : " to %s"),
-                        10, hl, minSurvival, maxSurvival);
-            }
+//            if(getType().isRiskyForPersonnel()) {
+//                String minSurvival = getSurvivalRateString(1, false);
+//                String maxSurvival = getSurvivalRateString(BATCH_LIMIT, true);
+//
+//                info.addPara("Expected survival rate: %s" + (minSurvival.equals(maxSurvival) ? "" : " to %s"),
+//                        10, hl, minSurvival, maxSurvival);
+//            }
 
             String para = "The total value of losses are expected to be %s";
             int low = getInputValuePerBatch(BATCH_LIMIT, true);
@@ -1026,7 +1031,7 @@ public class OperationIntel extends BaseIntelPlugin {
                 info.addPara(planet.getName() + ", " + planet.getTypeNameWithWorldLowerCase(), planet.getSpec().getIconColor(), pad);
             }
 
-            if(!getType().isRefitOp()) {
+            if(!getType().isRiskyForPersonnel() && !getType().isRefitOp()) {
                 int profit = (int)(getProfitability(1, true) * 100f);
                 String profitStr = profit == Integer.MAX_VALUE ? "High" : (profit > 0 ? "+" : "") + profit + "%";
 
