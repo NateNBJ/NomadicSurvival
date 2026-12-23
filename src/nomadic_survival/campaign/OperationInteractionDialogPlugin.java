@@ -70,6 +70,7 @@ public class OperationInteractionDialogPlugin implements InteractionDialogPlugin
             maxBatchesPlayerCanStore,
             maxBatches = 0;
     protected float crewPerBatch = 0, cargoPerBatch = 0, fuelPerBatch = 0;
+    protected float hazardScale = 1f; // TODO
     protected ResourceCostPanelAPI costPanel;
     protected String outputName;
     protected OptionId stage = null;
@@ -420,7 +421,7 @@ public class OperationInteractionDialogPlugin implements InteractionDialogPlugin
                         if(type.isRiskyForPersonnel() && input.getCommodity().isPersonnel()) {
                             for(int i = 0; i < batchesPerformed; ++i) {
                                 float luck = intel.getLuckForOp(intel.getOpsPerformed() + i);
-                                float avgLossesPerBatch = intel.getCasualtyChance(batchesPerformed, useAbundance)
+                                float avgLossesPerBatch = intel.getCasualtyChance(hazardScale, useAbundance)
                                         * input.getCountPerBatch(useAbundance);
                                 float losses = avgLossesPerBatch * (1f + (luck * 2f - 1f) * OperationIntel.CASUALTY_VARIANCE);
                                 int lostThisBatch = (int)Math.floor(losses);
@@ -514,7 +515,7 @@ public class OperationInteractionDialogPlugin implements InteractionDialogPlugin
 
         options.addOptionTooltipAppender(OptionId.CONFIRM, new OptionPanelAPI.OptionTooltipCreator() {
             public void createTooltip(TooltipMakerAPI tooltip, boolean hadOtherText) {
-                int in = intel.getInputValuePerBatch(selectedBatches, useAbundance) * selectedBatches;
+                int in = intel.getInputValuePerBatch(hazardScale, useAbundance) * selectedBatches;
                 int out = type.getOutputValuePerBatch() * selectedBatches;
                 Color tc = Misc.getTextColor();
                 Color hl = Misc.getHighlightColor();
@@ -529,13 +530,13 @@ public class OperationInteractionDialogPlugin implements InteractionDialogPlugin
                     float casualties = 0;
                     String msg = "Base exchange value:\n" + String.format("%s - %s = ", out, in)
                             + Misc.getDGSCredits(out - in) + " (%s)";
-                    tooltip.addPara(msg, 0, tc, out == in ? tc : diffHl, intel.getProfitabilityString(selectedBatches, useAbundance));
+                    tooltip.addPara(msg, 0, tc, out == in ? tc : diffHl, intel.getProfitabilityString(hazardScale, useAbundance));
                     tooltip.addPara(selectedBatches <= 0 ? "You currently have:" : "After the operation you will have:", 10);
                     tmp.addCommodity(intel.getType().getOutputID(), remaining);
                     for(OperationIntel.Input input : intel.getInputs()) {
                         if(type.isRiskyForPersonnel() && input.getCommodity().isPersonnel()) {
                             casualties += input.getCountPerBatch(useAbundance) * selectedBatches
-                                    * intel.getCasualtyChance(selectedBatches, useAbundance);
+                                    * intel.getCasualtyChance(hazardScale, useAbundance);
                         } else {
                             have = getCargo(false).getCommodityQuantity(input.getCommodityID());
                             remaining = have - input.getCountPerBatch(useAbundance) * selectedBatches;
@@ -586,7 +587,7 @@ public class OperationInteractionDialogPlugin implements InteractionDialogPlugin
             Color clr;
 
             if(type.isRiskyForPersonnel() && input.getCommodity().isPersonnel()) {
-                clr = Misc.getButtonTextColor();
+                clr = Misc.getHighlightColor();
                 amount = -amount; // To avoid displaying the hyphen
             } else clr = amount > 0 ? Misc.getNegativeHighlightColor() : Misc.getGrayColor();
 
@@ -594,12 +595,13 @@ public class OperationInteractionDialogPlugin implements InteractionDialogPlugin
         }
 
         if(type.isRiskyForPersonnel() && batches > 0) {
-            float rate = intel.getCasualtyChance(batches, useAbundance);
-            String str = intel.getSurvivalRateString(batches, useAbundance);
+            float rate = intel.getCasualtyChance(hazardScale, useAbundance);
+            String str = intel.getCasualtyChanceString(hazardScale, useAbundance);
 
 //            while(str.length() < 6) str = " " + str; // It seems that alignment is overriden when set. This doesn't fix it because only numbers are monospace
 
-            costPanel.setSecondTitle("                      " + str + " survival rate");
+            if(rate <= 0f) costPanel.setSecondTitle("                  No chance of casualties");
+            else costPanel.setSecondTitle("                 " + str + " casualty chance");
 
             if(rate < 0.05f) costPanel.setSecondTitleColor(Misc.getButtonTextColor());
             else if(rate < 0.25f) costPanel.setSecondTitleColor(Misc.getHighlightColor());
@@ -650,10 +652,10 @@ public class OperationInteractionDialogPlugin implements InteractionDialogPlugin
         crewPerBatch += out.isPersonnel() ? type.getOutputCountPerBatch() : 0;
 
         for(OperationIntel.Input input : intel.getInputs()) {
-            double perBatch = input.getCountPerBatch(useAbundance);
+            float perBatch = input.getCountPerBatch(useAbundance);
             boolean noChanceOfPersonnelLoss = type.isRiskyForPersonnel()
                     && input.getCommodity().isPersonnel()
-                    && intel.getCasualtyChance(1, useAbundance) <= 0f;
+                    && intel.getCasualtyChance(hazardScale, useAbundance) <= 0f;
             int limit = perBatch > 0 && !noChanceOfPersonnelLoss
                     ? (int)Math.floor(getAvailableCommodityAmount(inputCargo, input.getCommodityID()) / perBatch)
                     : Integer.MAX_VALUE;
@@ -669,7 +671,7 @@ public class OperationInteractionDialogPlugin implements InteractionDialogPlugin
             maxBatchesAvailableInAbundance = intel.getCurrentAbundanceBatches();
         }
 
-        if(!outputToColony && !(type.isRiskyForPersonnel() && intel.getCasualtyChance(1, useAbundance) > 0f)) { // Player may want to go over capacity just to reduce personnel losses
+        if(!outputToColony) {
             CargoAPI outputCargo = getCargo(true);
 
             if (checkCapacityLimit(cargoPerBatch, outputCargo.getSpaceLeft())) maxCapacityReduction = 1;

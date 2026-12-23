@@ -15,8 +15,6 @@ import nomadic_survival.campaign.intel.OperationIntel;
 import java.util.List;
 import java.util.Map;
 
-import static nomadic_survival.campaign.intel.OperationIntel.BATCH_LIMIT;
-
 public class SUN_NS_ShowAvailablePlanetaryOperations extends BaseCommandPlugin {
     public static final String OPTION_ID = "sun_ns_marketConsiderOps";
 
@@ -80,7 +78,7 @@ public class SUN_NS_ShowAvailablePlanetaryOperations extends BaseCommandPlugin {
 
                 TooltipMakerAPI iwt = tt.beginImageWithText(op.getIcon(), 20);
                 String profit = ModPlugin.SHOW_EXTRA_INFO_ABOUT_PROFITABILITY
-                        ? " (" + op.getProfitabilityString(BATCH_LIMIT, op.isAbundanceAvailable()).replace("%", "%%") + ")" : "";
+                        ? " (" + op.getProfitabilityString(1f, op.isAbundanceAvailable()).replace("%", "%%") + ")" : "";
                 iwt.addPara(op.getType().getPlaceDesc() + profit, 3, Misc.getTextColor(), Misc.getButtonTextColor(), outputName);
                 tt.addImageWithText(0);
             }
