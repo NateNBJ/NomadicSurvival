@@ -86,6 +86,7 @@ public class ModPlugin extends BaseModPlugin {
     public static boolean
             PERILOUS_MODE = false,
             SIC_IS_ACTIVE = false,
+            NEX_IS_ACTIVE = false,
             ENABLE_PLANET_OPS = true,
             ENABLE_ANOMALY = true,
             ALLOW_ANOMALY_TOGGLE = true,
@@ -453,6 +454,7 @@ public class ModPlugin extends BaseModPlugin {
         instance = this;
         PERILOUS_MODE = mm.isModEnabled(PERILOUS_EXPANSE_ID);
         SIC_IS_ACTIVE = mm.isModEnabled("second_in_command");
+        NEX_IS_ACTIVE = mm.isModEnabled("nexerelin");
         MOD_NAME = PERILOUS_MODE ? "Perilous Expanse" : MOD_NAME;
         ORIGINAL_FUEL_PRICE = Global.getSettings().getCommoditySpec(Commodities.FUEL).getBasePrice();
         ORIGINAL_SLIPSURGE_FUEL_COST_MULT = GenerateSlipsurgeAbility.FUEL_COST_MULT;

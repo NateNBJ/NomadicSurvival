@@ -70,7 +70,7 @@ public class OperationInteractionDialogPlugin implements InteractionDialogPlugin
             maxBatchesPlayerCanStore,
             maxBatches = 0;
     protected float crewPerBatch = 0, cargoPerBatch = 0, fuelPerBatch = 0;
-    protected float hazardScale = 1f; // TODO
+    protected float hazardScale = 1f;
     protected ResourceCostPanelAPI costPanel;
     protected String outputName;
     protected OptionId stage = null;
@@ -89,6 +89,7 @@ public class OperationInteractionDialogPlugin implements InteractionDialogPlugin
         type = intel.getType();
         useAbundance = type.isAbundanceRequired() || intel.isAbundanceAvailable();
         outputName = type.getOutputName();
+        hazardScale = type.getHazardEffectScalar(playerFleet);
 
         dialog.setOptionOnEscape("Leave", OptionId.LEAVE);
         optionSelected(null, OptionId.INIT);

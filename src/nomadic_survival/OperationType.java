@@ -1,16 +1,83 @@
 package nomadic_survival;
 
 import com.fs.starfarer.api.Global;
+import com.fs.starfarer.api.campaign.CampaignFleetAPI;
 import com.fs.starfarer.api.campaign.PlanetAPI;
 import com.fs.starfarer.api.campaign.econ.CommoditySpecAPI;
 import com.fs.starfarer.api.campaign.econ.MarketConditionAPI;
 import com.fs.starfarer.api.impl.campaign.ids.Commodities;
 import org.json.JSONException;
 import org.json.JSONObject;
+import org.lazywizard.console.Console;
 
 import java.util.*;
 
 public class OperationType {
+    public enum HazardReductionType {
+        NONE(0f, 1f, "ERROR"),
+        MINING(0f, 75f, "mining strength"), // 2 Ventures with mining blasters and 4 Shepherds
+        SALVAGE(0f, 0.4f, "salvage bonus"), // 1 salvage rig and 2 Shepherds
+        SURVEY(0f, 50f, "survey cost reduction"), // 2 Ventures and 2 Shepherds
+        ASSAULT(0f, 300f, "raid strength"), // 100 veteran marines and a Valkyrie
+        SCANNING(300f, 700f, "sensor strength"); // 1 Apogee, 2 Ventures, 2 Hammerheads
+
+        public static void printValues() {
+            HazardReductionType[] types = HazardReductionType.values();
+
+            for(HazardReductionType type : types) {
+                Console.showMessage(type.toString() + " - " + type.getValueFor(Global.getSector().getPlayerFleet())
+                        + " - " + (int)(100 * type.getScalarFor(Global.getSector().getPlayerFleet())) + "%");
+            }
+        }
+
+        final String description;
+        final float minVal, midVal;
+
+        public String getDescription() {
+            if(this == MINING && !ModPlugin.NEX_IS_ACTIVE) return SALVAGE.description;
+
+            return description;
+        }
+        public float getMinVal() {
+            return minVal;
+        }
+        public float getMidVal() {
+            return midVal;
+        }
+
+        HazardReductionType(float minVal, float midVal, String desc) {
+            this.minVal = minVal;
+            this.midVal = midVal;
+            this.description = desc;
+
+            if(minVal >= midVal) throw new RuntimeException("minVal must be less than midVal");
+        }
+
+        public float getValueFor(CampaignFleetAPI fleet) {
+            return switch(this) {
+                case NONE -> 0f;
+                case MINING -> Util.getMiningStrength(fleet);
+                case SALVAGE -> Util.getSalvageBonus(fleet);
+                case SURVEY -> Util.getSurveyBonus(fleet);
+                case SCANNING -> Util.getSteadySensorStrength(fleet);
+                case ASSAULT -> Util.getAssaultPower(fleet);
+                default -> throw new RuntimeException("HazardReductionType not yet supported: " + this);
+            };
+        }
+        public float getScalarFor(CampaignFleetAPI fleet) {
+            if(this == NONE) return 1f;
+            else if(this == MINING && !ModPlugin.NEX_IS_ACTIVE) return SALVAGE.getScalarFor(fleet);
+
+            float val = getValueFor(fleet);
+
+            if(val < minVal) val = minVal;
+
+            val -= minVal;
+
+            return 1f - val / (val + (midVal - minVal));
+//            return (val - minVal) / (maxVal - minVal);
+        }
+    }
     public static class Input {
         String commodityID;
         int baseCount;
@@ -83,8 +150,8 @@ public class OperationType {
             shortName, placeDesc, introProse, placeName, batchName, batchDoName, despoilName, despoilDesc, batchesName,
             stillAvailableProse, blacklistedConditionID = null, skillBypassExplanation;
     private float occurrenceWeight, hazardScale, abundanceCostMult, skillReqChance,
-            hazardReduction, despoilYieldMult, rareOutputChance;
-    private int maxAbundance, minAbundance, maxAbundancePerMonth, minAbundancePerMonth, occurrenceLimit, firstVisitData, outputCount;
+            hazardReduction, despoilYieldMult, rareOutputChance, minHazardScalar;
+    private int maxAbundance, minAbundance, maxAbundancePerMonth, minAbundancePerMonth, occurrenceLimit, firstVisitData,outputCount;
     private boolean abundanceRequired, despoilPreventsRegen, despoilRequiresSkill;
     private final List<Input> inputs = new ArrayList<>();
     private final Set<String>
@@ -92,6 +159,7 @@ public class OperationType {
             planetTypesBlacklist = new HashSet<>();
     private String[] skillBypassRes;
     private int[] skillBypassQuantities;
+    private HazardReductionType hazardReductionType;
 
     public String getId() {
         return id;
@@ -246,7 +314,12 @@ public class OperationType {
     public int[] getSkillBypassQuantities() {
         return skillBypassQuantities;
     }
-
+    public float getMinHazardScalar() {
+        return minHazardScalar;
+    }
+    public HazardReductionType getHazardReductionType() {
+        return hazardReductionType;
+    }
     public boolean isRecycleOp() { return tags.contains(Tags.RECYCLE); }
     public boolean isRefitOp() { return tags.contains(Tags.REFIT); }
     public boolean isInputTaken(String commodityID) {
@@ -262,6 +335,9 @@ public class OperationType {
         }
 
         return false;
+    }
+    public boolean isCostVariableBasedOnFleetCapability() {
+        return hazardReductionType != null && hazardReductionType != HazardReductionType.NONE && minHazardScalar < 1f;
     }
     public List<Input> getInputs() { return inputs; }
     public CommoditySpecAPI getOutput() {
@@ -313,6 +389,13 @@ public class OperationType {
         }
 
         return weight;
+    }
+    public float getHazardEffectScalar(CampaignFleetAPI fleet) {
+        if(!isCostVariableBasedOnFleetCapability()) return 1f;
+
+        float baseScalar = hazardReductionType.getScalarFor(fleet);
+
+        return minHazardScalar + baseScalar * (1f - minHazardScalar);
     }
 
     public void setId(String id) {
@@ -435,7 +518,12 @@ public class OperationType {
 
         calculateBaseInputCountsPerBatch();
     }
-    
+    public void setMinHazardScalar(float minHazardScalar) {
+        this.minHazardScalar = minHazardScalar;
+    }
+    public void setHazardReductionType(HazardReductionType hazardReductionType) {
+        this.hazardReductionType = hazardReductionType;
+    }
     private void calculateBaseInputCountsPerBatch() {
         if(isRiskyForPersonnel()) {
             float outputVal = getOutputValuePerBatch();
@@ -510,6 +598,9 @@ public class OperationType {
         rareOutputId = data.getString("rare_output_id");
         hazardScale = (float) data.getDouble("hazard_scale");
         hazardReduction = (float) data.getDouble("hazard_reduction");
+        minHazardScalar = (float) data.optDouble("min_hazard_scalar", 1.0);
+        String str = data.optString("hazard_reduction_type", "NONE");
+        hazardReductionType = str.isEmpty() ? HazardReductionType.NONE : HazardReductionType.valueOf(str); // Dunno why optString isn't working as I'd expect...
 
         // Abundance info
         abundanceCostMult = (float) data.optDouble("abundance_cost_mult", 1);

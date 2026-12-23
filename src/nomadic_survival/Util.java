@@ -9,9 +9,9 @@ import com.fs.starfarer.api.campaign.econ.CommoditySpecAPI;
 import com.fs.starfarer.api.campaign.econ.Industry;
 import com.fs.starfarer.api.campaign.econ.MarketAPI;
 import com.fs.starfarer.api.campaign.econ.MarketConditionAPI;
-import com.fs.starfarer.api.impl.campaign.ids.Industries;
-import com.fs.starfarer.api.impl.campaign.ids.MemFlags;
-import com.fs.starfarer.api.impl.campaign.ids.Tags;
+import com.fs.starfarer.api.combat.StatBonus;
+import com.fs.starfarer.api.impl.campaign.RepairGantry;
+import com.fs.starfarer.api.impl.campaign.ids.*;
 import com.fs.starfarer.api.impl.campaign.intel.GenericMissionManager;
 import com.fs.starfarer.api.impl.campaign.procgen.ConditionGenDataSpec;
 import com.fs.starfarer.api.impl.campaign.rulecmd.AddRemoveCommodity;
@@ -19,6 +19,7 @@ import com.fs.starfarer.api.util.Misc;
 import com.fs.starfarer.api.util.WeightedRandomPicker;
 import com.fs.starfarer.campaign.CampaignPlanet;
 import nomadic_survival.campaign.intel.OperationIntel;
+import nomadic_survival.integration.Nexerelin;
 import org.lwjgl.util.vector.Vector2f;
 
 import java.awt.*;
@@ -396,5 +397,72 @@ public class Util {
             cargo.removeCommodity(commodityID, -amount);
             AddRemoveCommodity.addCommodityLossText(commodityID, amount, text);
         }
+    }
+    public static float getSteadySensorStrength(CampaignFleetAPI fleet) {
+        final String CHEAT_ID = "lw_console_reveal";
+        final String SENSOR_BURST_ID = Abilities.SENSOR_BURST + "_ability_mod";
+        final StatBonus rangeMod = fleet.getStats().getSensorRangeMod();
+        final StatBonus strengthMod = fleet.getStats().getSensorStrengthMod();
+        float retVal = fleet.getSensorStrength();
+
+        if (strengthMod.getFlatBonus(CHEAT_ID) != null) {
+            retVal -= strengthMod.getFlatBonus(CHEAT_ID).getValue();
+        }
+
+        retVal = fleet.getSensorRangeMod().computeEffective(retVal);
+
+        if (rangeMod.getFlatBonus(CHEAT_ID) != null) {
+            retVal -= rangeMod.getFlatBonus(CHEAT_ID).getValue();
+        }
+
+        if (rangeMod.getFlatBonus(SENSOR_BURST_ID) != null) {
+            retVal -= rangeMod.getFlatBonus(SENSOR_BURST_ID).getValue();
+        }
+
+        return retVal;
+    }
+    public static float getAssaultPower(CampaignFleetAPI fleet) {
+        float marines = fleet.getCargo().getMarines();
+        float support = Misc.getFleetwideTotalMod(fleet, Stats.FLEET_GROUND_SUPPORT, 0f);
+        if (support > marines) support = marines;
+
+        StatBonus attackerBase = new StatBonus();
+
+        //defenderBase.modifyFlatAlways("base", baseDef, "Base value for a size " + market.getSize() + " colony");
+
+        attackerBase.modifyFlatAlways("core_marines", marines, "Marines on board");
+        attackerBase.modifyFlatAlways("core_support", support, "Fleet capability for ground support");
+
+        // "Tactical Drills" skill states "+50% effectiveness of ground operations" so the effect is applied
+        StatBonus attacker = fleet.getStats().getDynamic().getMod(Stats.PLANETARY_OPERATIONS_MOD);
+
+        return attacker.computeEffective(attackerBase.computeEffective(0f));
+    }
+    public static float getSalvageBonus(CampaignFleetAPI fleet) {
+        float retVal = RepairGantry.getAdjustedGantryModifier(fleet, null, 0);
+        float mult = 1f;
+
+        // "Salvaging" skill states that in increases resources from "abandoned stations and other derelicts" so the effect is not applied
+//        for (MutableStat.StatMod mod : fleet.getStats().getDynamic().getStat(Stats.SALVAGE_VALUE_MULT_FLEET_NOT_RARE).getFlatMods().values()) {
+//            mult += mod.value;
+//        }
+        
+        return retVal * mult;
+    }
+    public static float getSurveyBonus(CampaignFleetAPI fleet) {
+        float retVal = Misc.getFleetwideTotalMod(fleet, Stats.getSurveyCostReductionId(Commodities.SUPPLIES), 0);
+
+        // "Makeshift Equipment" skill states "-50% resources required to survey planets" so the effect is not applied
+//        MutableFleetStatsAPI stats = fleet.getStats();
+//        MutableStat stat = stats.getDynamic().getStat(Stats.SURVEY_COST_MULT);
+//        for (MutableStat.StatMod mod : stat.getMultMods().values()) {
+//            costMult.modifyMult(mod.source, mod.value, mod.desc);
+//        }
+
+        return retVal;
+    }
+    public static float getMiningStrength(CampaignFleetAPI fleet) {
+        if(ModPlugin.NEX_IS_ACTIVE) return Nexerelin.getMiningStrength(fleet);
+        else return getSalvageBonus(fleet);
     }
 }

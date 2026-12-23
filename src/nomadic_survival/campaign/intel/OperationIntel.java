@@ -355,6 +355,7 @@ public class OperationIntel extends BaseIntelPlugin {
         float goalCostFullHazard = (float)(getType().getOutputValuePerBatch() * getCostMultiplier(withAbundance));
         float goalCost = Math.min(goalCostNoHazard, goalCostFullHazard);
 
+        // TODO fix hazardScale having no effect with default hazard effects below 1
         if(goalCostFullHazard > goalCostNoHazard) goalCost += (goalCostFullHazard - goalCostNoHazard) * hazardScale;
 
         for(Input in : getInputs()) {
@@ -372,9 +373,6 @@ public class OperationIntel extends BaseIntelPlugin {
         float rate = 1f - getCasualtyChance(hazardScale, withAbundance);
 
         return (int)(rate * 1000f) / 10f + "%";
-    }
-    public boolean isCostVariable() {
-        return false; // TODO stub
     }
     public String getProfitabilityString(float withHazardScale, boolean withAbundance) {
         int profit = (int)(getProfitability(withHazardScale, withAbundance) * 100f);
@@ -894,12 +892,11 @@ public class OperationIntel extends BaseIntelPlugin {
 //            }
 
             String para = "The total value of losses are expected to be %s";
-            float minHazardScale = 0.5f; // TODO
-            int low = getInputValuePerBatch(minHazardScale, true);
+            int low = getInputValuePerBatch(getType().getMinHazardScalar(), true);
             int high = 0;
 
-            if(isCostVariable()) {
-                para += " to %s per " + getType().getBatchName() + ", depending on TODO";
+            if(getType().isCostVariableBasedOnFleetCapability()) {
+                para += " to %s per " + getType().getBatchName() + ", depending on your fleet's %s";
 
                 if(getType().isAbundanceRequired()) {
                     high = getInputValuePerBatch(1f, true);
@@ -907,7 +904,7 @@ public class OperationIntel extends BaseIntelPlugin {
                     high = getInputValuePerBatch(1f, false);
                     para += " and whether the " + outputName + " can be acquired at reduced risk";
                 } else {
-                    low = getInputValuePerBatch(minHazardScale, false);
+                    low = getInputValuePerBatch(getType().getMinHazardScalar(), false);
                     high = getInputValuePerBatch(1f, false);
                 }
             } else {
@@ -924,7 +921,8 @@ public class OperationIntel extends BaseIntelPlugin {
             }
 
             if (low > 0 || (high > 0 && isAbundanceRelevant())) {
-                info.addPara(para + ".", 10, hl, Misc.getDGSCredits(low), Misc.getDGSCredits(high));
+                info.addPara(para + ".", 10, hl, Misc.getDGSCredits(low), Misc.getDGSCredits(high),
+                        getType().getHazardReductionType().getDescription());
 
 //                showHazardCostAdjustment(info, ListInfoMode.INTEL);
             }

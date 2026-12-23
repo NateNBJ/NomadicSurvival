@@ -6,7 +6,6 @@ import com.fs.starfarer.api.campaign.comm.CommMessageAPI;
 import com.fs.starfarer.api.campaign.econ.CommoditySpecAPI;
 import com.fs.starfarer.api.combat.MutableStat;
 import com.fs.starfarer.api.combat.ShipHullSpecAPI;
-import com.fs.starfarer.api.combat.StatBonus;
 import com.fs.starfarer.api.fleet.FleetMemberAPI;
 import com.fs.starfarer.api.impl.campaign.abilities.EmergencyBurnAbility;
 import com.fs.starfarer.api.impl.campaign.abilities.FractureJumpAbility;
@@ -167,23 +166,7 @@ public class AnomalyIntel extends BaseIntelPlugin {
         return 1 + 0.01f * stage.getFuelConsumptionPercentIncrease(fuelVuln);
     }
     public float getDataPercentIncreaseFromSensors() {
-        final String CHEAT_ID = "lw_console_reveal";
-        final StatBonus rangeMod = pf.getStats().getSensorRangeMod();
-        final StatBonus strengthMod = pf.getStats().getSensorStrengthMod();
-        float retVal = pf.getSensorStrength();
-
-
-        if (strengthMod.getFlatBonus(CHEAT_ID) != null) {
-            retVal -= strengthMod.getFlatBonus(CHEAT_ID).getValue();
-        }
-
-        retVal = pf.getSensorRangeMod().computeEffective(retVal);
-
-        if (rangeMod.getFlatBonus(CHEAT_ID) != null) {
-            retVal -= rangeMod.getFlatBonus(CHEAT_ID).getValue();
-        }
-
-        return Math.min(2500, retVal);
+        return Math.min(2500, Util.getSteadySensorStrength(pf));
     }
     public int getTotalDataPerLY() {
         return (int)(stage.getDataPerLY() * getDataMultFromSensors());
