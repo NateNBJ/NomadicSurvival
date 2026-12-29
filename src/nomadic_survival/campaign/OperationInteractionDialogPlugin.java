@@ -558,8 +558,10 @@ public class OperationInteractionDialogPlugin implements InteractionDialogPlugin
                             space = (int)(outputCargo.getFreeFuelSpace() - fuelPerBatch * selectedBatches);
                             type = "fuel storage space";
                         } else if(output.isPersonnel()) {
-                            space = (int)(outputCargo.getFreeCrewSpace() - crewPerBatch * selectedBatches);
-                            type = "personnel quarters";
+                            if(!intel.getType().isRiskyForPersonnel()) {
+                                space = (int) (outputCargo.getFreeCrewSpace() - crewPerBatch * selectedBatches);
+                                type = "personnel quarters";
+                            }
                         } else {
                             space = (int)(outputCargo.getSpaceLeft() - cargoPerBatch * selectedBatches);
                             type = "cargo storage space";
