@@ -20,6 +20,7 @@ import com.fs.starfarer.api.util.WeightedRandomPicker;
 import com.fs.starfarer.campaign.CampaignPlanet;
 import nomadic_survival.campaign.intel.OperationIntel;
 import nomadic_survival.integration.Nexerelin;
+import org.lazywizard.console.Console;
 import org.lwjgl.util.vector.Vector2f;
 
 import java.awt.*;
@@ -464,5 +465,16 @@ public class Util {
     public static float getMiningStrength(CampaignFleetAPI fleet) {
         if(ModPlugin.NEX_IS_ACTIVE) return Nexerelin.getMiningStrength(fleet);
         else return getSalvageBonus(fleet);
+    }
+    public static void printPrices() {
+        StringBuilder msg = new StringBuilder("ID               BASE             UNMD             SELL");
+        String format = "%-16s %-16s %-16s %-16s";
+
+        for(String id : Global.getSector().getEconomy().getAllCommodityIds()) {
+            CommoditySpecAPI spec = Global.getSector().getEconomy().getCommoditySpec(id);
+
+            msg.append(System.lineSeparator()).append(String.format(format, id, spec.getBasePrice(), spec.getUnmodifiedBasePrice(), spec.getSellPriceMult()));
+        }
+        Console.showMessage(msg.toString());
     }
 }
