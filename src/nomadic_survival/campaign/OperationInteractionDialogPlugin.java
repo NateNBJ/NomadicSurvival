@@ -620,7 +620,6 @@ public class OperationInteractionDialogPlugin implements InteractionDialogPlugin
                 (intel.isColonyStorageAvailable()
                 || maxBatchesPerformedLastTime
                 || intel.getCostMultiplier(intel.isAbundanceAvailable()) <= 0
-                || intel.getType().isRiskyForPersonnel() // Survival rate goes up with more batches. Plus we want new players to see the better value first
                 || !type.isAnySurvivalCommodityUsedAsInput());
     }
     protected boolean checkCapacityLimit(float perBatch, float capacity) {
