@@ -416,7 +416,7 @@ public class OperationInteractionDialogPlugin implements InteractionDialogPlugin
                 if(despoil) {
                     intel.despoil();
                 } else {
-                    for (OperationIntel.Input input : intel.getInputs()) {
+                    for (OperationIntel.Input input : intel.getInputs(hazardScale)) {
                         int lost = 0;
 
                         if(type.isRiskyForPersonnel() && input.getCommodity().isPersonnel()) {
@@ -534,7 +534,7 @@ public class OperationInteractionDialogPlugin implements InteractionDialogPlugin
                     tooltip.addPara(msg, 0, tc, out == in ? tc : diffHl, intel.getProfitabilityString(hazardScale, useAbundance));
                     tooltip.addPara(selectedBatches <= 0 ? "You currently have:" : "After the operation you will have:", 10);
                     tmp.addCommodity(intel.getType().getOutputID(), remaining);
-                    for(OperationIntel.Input input : intel.getInputs()) {
+                    for(OperationIntel.Input input : intel.getInputs(hazardScale)) {
                         if(type.isRiskyForPersonnel() && input.getCommodity().isPersonnel()) {
                             casualties += input.getCountPerBatch(useAbundance) * selectedBatches
                                     * intel.getCasualtyChance(hazardScale, useAbundance);
@@ -583,7 +583,7 @@ public class OperationInteractionDialogPlugin implements InteractionDialogPlugin
         int outputCount = (int)Math.floor(type.getOutputCountPerBatch() * batches);
         costPanel.addOrUpdateCost(type.getOutputID(), outputCount, Misc.getPositiveHighlightColor());
 
-        for(OperationIntel.Input input : intel.getInputs()) {
+        for(OperationIntel.Input input : intel.getInputs(hazardScale)) {
             int amount = input.getCountPerBatch(useAbundance) * batches;
             Color clr;
 
@@ -651,7 +651,7 @@ public class OperationInteractionDialogPlugin implements InteractionDialogPlugin
         fuelPerBatch += out.isFuel() ? type.getOutputCountPerBatch() : 0;
         crewPerBatch += out.isPersonnel() ? type.getOutputCountPerBatch() : 0;
 
-        for(OperationIntel.Input input : intel.getInputs()) {
+        for(OperationIntel.Input input : intel.getInputs(hazardScale)) {
             float perBatch = input.getCountPerBatch(useAbundance);
             boolean noChanceOfPersonnelLoss = type.isRiskyForPersonnel()
                     && input.getCommodity().isPersonnel()

@@ -281,7 +281,7 @@ public class OperationIntel extends BaseIntelPlugin {
 
         if(getType().isAbundanceRequired()) withAbundance = true;
 
-        for (Input input : getInputs()) {
+        for (Input input : getInputs(hazardScale)) {
             double val = input.getCountPerBatch(withAbundance) * (double)input.getCommodity().getBasePrice();
 
             if(getType().isRiskyForPersonnel() && input.getCommodity().isPersonnel()) {
@@ -363,7 +363,7 @@ public class OperationIntel extends BaseIntelPlugin {
         if(goalCostFullHazard > goalCostNoHazard) goalCost += (goalCostFullHazard - goalCostNoHazard) * hazardScale;
 //        else goalCost += (goalCostFullHazard - goalCostNoHazard) * (1f - hazardScale);
 
-        for(Input in : getInputs()) {
+        for(Input in : getInputs(hazardScale)) {
             float val = in.getCommodity().getBasePrice() * in.getCountPerBatch(withAbundance);
             if(in.getCommodity().isPersonnel()) pplVal += val;
             else inVal += val;
@@ -534,11 +534,14 @@ public class OperationIntel extends BaseIntelPlugin {
         }
     }
     public List<Input> getInputs() {
-        List<Input> retVal = new ArrayList<>(getType().getInputs().size());
         CampaignFleetAPI pf = Global.getSector().getPlayerFleet();
-        float hazardScale = getType().isRiskyForPersonnel() ? 1f : getType().getHazardEffectScalar(pf);
-        double multNormal = getCostMultiplier(hazardScale, false);
-        double multAbundant = getCostMultiplier(hazardScale, true);
+
+        return getInputs(getType().getHazardEffectScalar(pf));
+    }
+    public List<Input> getInputs(float hazardScale) {
+        List<Input> retVal = new ArrayList<>(getType().getInputs().size());
+        double multNormal = getCostMultiplier(getType().isRiskyForPersonnel() ? 1f : hazardScale, false);
+        double multAbundant = getCostMultiplier(getType().isRiskyForPersonnel() ? 1f : hazardScale, true);
         int matValNormal = 0, valGoalNormal = (int) (multNormal * getType().getOutputValuePerBatch());
         int matValAbundant = 0, valGoalAbundant = (int) (multAbundant * getType().getOutputValuePerBatch());
         int valDiff;
@@ -600,7 +603,7 @@ public class OperationIntel extends BaseIntelPlugin {
         return retVal;
     }
     public boolean isCrewAnInput(boolean withAbundance) {
-        for(Input in : getInputs()) {
+        for(Input in : getInputs(1f)) {
             if(in.getCountPerBatch(withAbundance) > 0 && in.getCommodityID().equals(Commodities.CREW)) {
                 return true;
             }
