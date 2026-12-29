@@ -269,8 +269,9 @@ public class OperationIntel extends BaseIntelPlugin {
     }
     public double getCostMultiplier(float hazardScale, boolean withAbundance) {
         double haz = planet.getMarket().getHazardValue();
-        double retVal = 1 + (haz - 1) * getType().getHazardScale() * hazardScale;
-        retVal -= getType().getHazardReduction();
+        double retVal = 1 + (haz - 1) * getType().getHazardScale() - getType().getHazardReduction();
+
+        if(retVal > 1) retVal = 1 + (retVal - 1) * hazardScale;
 
         if(withAbundance && getType().isAbundancePotentiallyRelevant()) retVal *= getType().getAbundanceCostMult();
 
