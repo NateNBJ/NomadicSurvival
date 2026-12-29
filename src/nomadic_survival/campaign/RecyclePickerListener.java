@@ -125,6 +125,7 @@ public class RecyclePickerListener implements CargoPickerListener {
     }
     public int getOutputCount(float inputValue) {
         CommoditySpecAPI out = intel.getType().getOutput();
-        return (int)Math.floor(inputValue / (out.getBasePrice() * intel.getCostMultiplier(true)));
+        float hazardScale = intel.getType().getHazardEffectScalar(Global.getSector().getPlayerFleet());
+        return (int)Math.floor(inputValue / (out.getBasePrice() * intel.getCostMultiplier(hazardScale, true)));
     }
 }

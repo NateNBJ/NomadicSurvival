@@ -619,7 +619,7 @@ public class OperationInteractionDialogPlugin implements InteractionDialogPlugin
         return (!intel.isSkillRequired() || intel.isRequiredSkillKnown()) &&
                 (intel.isColonyStorageAvailable()
                 || maxBatchesPerformedLastTime
-                || intel.getCostMultiplier(intel.isAbundanceAvailable()) <= 0
+                || intel.getCostMultiplier(hazardScale, intel.isAbundanceAvailable()) <= 0
                 || !type.isAnySurvivalCommodityUsedAsInput());
     }
     protected boolean checkCapacityLimit(float perBatch, float capacity) {

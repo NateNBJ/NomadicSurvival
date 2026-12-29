@@ -267,9 +267,9 @@ public class OperationIntel extends BaseIntelPlugin {
 
         return (int)Math.floor(retVal / (float)getType().getOutputCountPerBatch()) * getType().getOutputCountPerBatch();
     }
-    public double getCostMultiplier(boolean withAbundance) {
+    public double getCostMultiplier(float hazardScale, boolean withAbundance) {
         double haz = planet.getMarket().getHazardValue();
-        double retVal = 1 + (haz - 1) * getType().getHazardScale();
+        double retVal = 1 + (haz - 1) * getType().getHazardScale() * hazardScale;
         retVal -= getType().getHazardReduction();
 
         if(withAbundance && getType().isAbundancePotentiallyRelevant()) retVal *= getType().getAbundanceCostMult();
@@ -337,7 +337,7 @@ public class OperationIntel extends BaseIntelPlugin {
         if(getType().isRefitOp()) {
             return 1;
         } else if(getType().isRecycleOp()) {
-            float divisor = (float)getCostMultiplier(withAbundance);
+            float divisor = (float)getCostMultiplier(withHazardScale, withAbundance);
 
             return divisor <= 0 ? Float.POSITIVE_INFINITY : 1f / divisor - 1;
         } else {
@@ -352,7 +352,7 @@ public class OperationIntel extends BaseIntelPlugin {
         float inVal = 0, pplVal = 0;
         float abundanceMult = withAbundance && getType().isAbundancePotentiallyRelevant() ? getType().getAbundanceCostMult() : 1f;
         float goalCostNoHazard = getType().getOutputValuePerBatch() * abundanceMult;
-        float goalCostFullHazard = (float)(getType().getOutputValuePerBatch() * getCostMultiplier(withAbundance));
+        float goalCostFullHazard = (float)(getType().getOutputValuePerBatch() * getCostMultiplier(1f, withAbundance));
         float goalCost = Math.min(goalCostNoHazard, goalCostFullHazard);
 
         // TODO fix hazardScale having no effect with default hazard effects below 1
@@ -531,8 +531,10 @@ public class OperationIntel extends BaseIntelPlugin {
     }
     public List<Input> getInputs() {
         List<Input> retVal = new ArrayList<>(getType().getInputs().size());
-        double multNormal = getCostMultiplier(false);
-        double multAbundant = getCostMultiplier(true);
+        CampaignFleetAPI pf = Global.getSector().getPlayerFleet();
+        float hazardScale = getType().isRiskyForPersonnel() ? 1f : getType().getHazardEffectScalar(pf);
+        double multNormal = getCostMultiplier(hazardScale, false);
+        double multAbundant = getCostMultiplier(hazardScale, true);
         int matValNormal = 0, valGoalNormal = (int) (multNormal * getType().getOutputValuePerBatch());
         int matValAbundant = 0, valGoalAbundant = (int) (multAbundant * getType().getOutputValuePerBatch());
         int valDiff;
@@ -782,7 +784,7 @@ public class OperationIntel extends BaseIntelPlugin {
             if(!getType().isAbundanceRequired()) {
                 para += !isAbundanceAvailable() ? " at reduced%s " : " at roughly %s ";
                 para += getType().isRisky() ? "risk" : "cost";
-                efficiency = getCostMultiplier(true) > 0
+                efficiency = getCostMultiplier(1f, true) > 0
                         ? (int)(getType().getAbundanceCostMult() * 100) + "%"
                         : "no";
 
