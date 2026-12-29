@@ -333,7 +333,11 @@ public class OperationIntel extends BaseIntelPlugin {
 
         return luckResults[opNumber % luckResults.length];
     }
-    public float getProfitability(float withHazardScale, boolean withAbundance) {
+    public float getProfitability(boolean withAbundance) {
+        float hazScale = getType().getHazardEffectScalar(Global.getSector().getPlayerFleet());
+        return getProfitability(withAbundance, hazScale);
+    }
+    public float getProfitability(boolean withAbundance, float withHazardScale) {
         if(getType().isRefitOp()) {
             return 1;
         } else if(getType().isRecycleOp()) {
@@ -376,7 +380,7 @@ public class OperationIntel extends BaseIntelPlugin {
         return (int)(rate * 1000f) / 10f + "%";
     }
     public String getProfitabilityString(float withHazardScale, boolean withAbundance) {
-        int profit = (int)(getProfitability(withHazardScale, withAbundance) * 100f);
+        int profit = (int)(getProfitability(withAbundance, withHazardScale) * 100f);
         return profit == Integer.MAX_VALUE ? "High" : (profit > 0 ? "+" : "") + profit + "%";
     }
     public int getCurrentAbundance() {
@@ -832,7 +836,7 @@ public class OperationIntel extends BaseIntelPlugin {
                     "hull modifications that would normally require a spaceport.", 10);
         } else if(getType().isRecycleOp()) {
             info.addPara(Misc.ucFirst(outputName) + " may be reclaimed worth up to %s of the recycled resources.", 10,
-                    hl, (int)(getProfitability(1f, true) * 100 + 100) + "%");
+                    hl, (int)(getProfitability(true) * 100 + 100) + "%");
             info.addPara("Resources that may be recycled:", 10);
             info.setBulletedListMode("    - ");
             info.setTextWidthOverride(LIST_ITEM_TEXT_WIDTH);
@@ -1012,7 +1016,7 @@ public class OperationIntel extends BaseIntelPlugin {
             }
 
             if(!getType().isRefitOp()) {
-                int profit = (int)(getProfitability(1f, true) * 100f);
+                int profit = (int)(getProfitability(true) * 100f);
                 String profitStr = profit == Integer.MAX_VALUE ? "High" : (profit > 0 ? "+" : "") + profit + "%";
 
                 if (profit == 0) clr = Misc.getGrayColor();
@@ -1131,7 +1135,7 @@ public class OperationIntel extends BaseIntelPlugin {
                 retVal = Util.alphabetizeNumber(getLYFromRoute());
             } break;
             case BestValue: {
-                float profit = isPlanetSurveyed() ? getProfitability(1f, true) : 0;
+                float profit = isPlanetSurveyed() ? getProfitability(true) : 0;
 
                 retVal = profit == Float.POSITIVE_INFINITY ? "  " : Util.alphabetizeNumber(100 - profit);
             } break;
